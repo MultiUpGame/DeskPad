@@ -125,16 +125,16 @@ CATALOG = [
     ("Система", "lock", "󰌾", "Заблокувати", [C, M, "KEY_L"], None),
     ("Система", "system_menu", "󰐥", "Меню живлення", [M, "KEY_ESC"], None),
 
-    ("Назад / Вперед", "back", "󰁍", "Назад", [A, "KEY_LEFT"], None),
-    ("Назад / Вперед", "forward", "󰁔", "Вперед", [A, "KEY_RIGHT"], None),
-    ("Назад / Вперед", "tab_next", "󰖯", "Наступна вкладка", [C, "KEY_TAB"], None),
-    ("Назад / Вперед", "tab_prev", "󰖯", "Попередня вкладка", [C, S, "KEY_TAB"], None),
-    ("Назад / Вперед", "tab_new", "󰐕", "Нова вкладка", [C, "KEY_T"], None),
-    ("Назад / Вперед", "tab_close", "󰅖", "Закрити вкладку", [C, "KEY_W"], None),
-    ("Назад / Вперед", "reload", "󰑐", "Оновити", ["KEY_F5"], None),
-    ("Назад / Вперед", "zoom_in", "󰛭", "Збільшити", [C, "KEY_EQUAL"], None),
-    ("Назад / Вперед", "zoom_out", "󰛬", "Зменшити", [C, "KEY_MINUS"], None),
-    ("Назад / Вперед", "zoom_reset", "󰍉", "Масштаб 100%", [C, "KEY_0"], None),
+    ("Навігація", "back", "󰁍", "Назад", [A, "KEY_LEFT"], None),
+    ("Навігація", "forward", "󰁔", "Вперед", [A, "KEY_RIGHT"], None),
+    ("Вкладки", "tab_next", "󰖯", "Наступна вкладка", [C, "KEY_TAB"], None),
+    ("Вкладки", "tab_prev", "󰖯", "Попередня вкладка", [C, S, "KEY_TAB"], None),
+    ("Вкладки", "tab_new", "󰐕", "Нова вкладка", [C, "KEY_T"], None),
+    ("Вкладки", "tab_close", "󰅖", "Закрити вкладку", [C, "KEY_W"], None),
+    ("Навігація", "reload", "󰑐", "Оновити", ["KEY_F5"], None),
+    ("Навігація", "zoom_in", "󰛭", "Збільшити", [C, "KEY_EQUAL"], None),
+    ("Навігація", "zoom_out", "󰛬", "Зменшити", [C, "KEY_MINUS"], None),
+    ("Навігація", "zoom_reset", "󰍉", "Масштаб 100%", [C, "KEY_0"], None),
 
     ("Мова і текст", "dictation_hold", "󰍬", "Диктовка (тримай і говори)", ["KEY_RIGHTALT"], None),
     ("Мова і текст", "dictation_toggle", "󰍬", "Диктовка вкл/викл", [A, "KEY_SPACE"], None),
@@ -144,7 +144,9 @@ CATALOG = [
     ("DeskPad", "cheatsheet", "󰋖", "Шпаргалка DeskPad", None, "gamepad-help"),
 ]
 ACTIONS = {a[1]: {"group": a[0], "id": a[1], "icon": a[2], "label": a[3], "keys": a[4], "command": a[5]} for a in CATALOG}
-GROUPS = list(dict.fromkeys(a[0] for a in CATALOG))
+GROUP_ORDER = ["Миша", "Клавіші", "Вікна", "Групи вікон", "Робочі столи", "Вкладки", "Навігація",
+               "Запуск", "Система", "Мова і текст", "DeskPad"]
+GROUPS = GROUP_ORDER + [g for g in dict.fromkeys(a[0] for a in CATALOG) if g not in GROUP_ORDER]
 
 DEFAULT = {
     "layers": {"lt": "ABS_Z", "xbox": "BTN_MODE"},

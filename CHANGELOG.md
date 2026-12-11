@@ -2,6 +2,16 @@
 
 Versions follow semver. 0.x are pre-releases; 1.0.0 is the first public release.
 
+## 0.4.1 — 2026-12-12
+
+- Callout lines from every row to its button on the pad drawing (highlighted on hover); rows ordered top-to-bottom like the pad so lines don't cross.
+- Pad block centered; labels padded to one width so ✎ / ⚙ line up in a column.
+- Layer lists flow top-to-bottom in two columns: A B X Y LB RB LT RT … then the D-pad, View, Menu, Share.
+- Picker: arrow keys / D-pad move through groups and actions, Enter picks, Esc closes; modifier picker and confirmations work from the keyboard too.
+- Fixed: "Скасувати" in the modifier picker also opened the action picker underneath (clicks now stop at the button).
+- Groups "Вкладки" and "Навігація" replace "Назад / Вперед"; fixed group order.
+- Logo: diamond with the gamepad (header + assets/logo.svg). Picker uses Omarchy's durations and easing.
+
 ## 0.4.0 — 2026-12-11
 
 - Binding editor inside DeskPad: "✎ Редагувати" shows every button (empty ones too); click a row or the button on the pad drawing to pick an action from grouped catalog with search, record your own key combo, or set a shell command.

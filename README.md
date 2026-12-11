@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" width="120" alt="DeskPad logo"></p>
+
 # DeskPad
 
 Control the Omarchy desktop with a gamepad. DeskPad is an Omarchy shell plugin
