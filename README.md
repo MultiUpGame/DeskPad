@@ -29,12 +29,17 @@ Tested with an Xbox Series S|X controller (xpad driver).
 
 ```bash
 omarchy pkg add makima-bin python-evdev
-dev/install
+omarchy plugin add https://github.com/MultiUpGame/DeskPad --enable
+~/.config/omarchy/plugins/multi-man.deskpad/bin/deskpad setup
 ```
 
-`dev/install` copies the plugin into `~/.config/omarchy/plugins/multi-man.deskpad`,
-enables it, installs the `makima` and `deskpad-watch` user services and the
+`deskpad setup` installs and starts two user services: `makima` (the remapper)
+and `deskpad-watch` (hint bar, game mode, smooth sticks), plus the
 `gamepad-mode` / `gamepad-help` commands. An existing makima config is kept.
+If you skip it, DeskPad shows a **Set up** button the first time it opens.
+
+Then press **View** on the gamepad. Update later with
+`omarchy plugin update multi-man.deskpad` — DeskPad refreshes its services by itself.
 
 ## Screenshots
 
@@ -66,7 +71,7 @@ stock layout.
 
 ## Translations
 
-UI strings live in `plugin/i18n/<code>.json` (English is `en.json`). Missing
+UI strings live in `i18n/<code>.json` (English is `en.json`). Missing
 keys fall back to the base language, then English. Fixes are welcome.
 
 ## Status

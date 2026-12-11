@@ -12,6 +12,7 @@
   deskpad set KEY VALUE              stick speed / dead zone
   deskpad pref NAME VALUE            DeskPad preference (hint: true|false)
   deskpad reset                      default layout
+  deskpad setup                      install / update the gamepad services (makima + deskpad-watch)
 
 DeskPad keeps its own model in ~/.config/deskpad/settings.json and regenerates
 the makima config from it, so the file always stays valid. Every write keeps a
@@ -26,6 +27,16 @@ DEVICE = "Microsoft Xbox Series S|X Controller"
 STATE_DIR = f"{HOME}/.config/deskpad"
 PREFS_FILE = f"{STATE_DIR}/settings.json"
 BACKUP_DIR = f"{STATE_DIR}/backups"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # папка плагіна
+UNIT_DIR = f"{HOME}/.config/systemd/user"
+# що встановлює setup: (файл у плагіні, куди, права)
+SETUP_FILES = [
+    ("service/deskpad-watch.py", f"{HOME}/.local/share/deskpad/deskpad-watch.py", 0o755),
+    ("bin/gamepad-mode", f"{HOME}/.local/bin/gamepad-mode", 0o755),
+    ("bin/gamepad-help", f"{HOME}/.local/bin/gamepad-help", 0o755),
+    ("systemd/makima.service", f"{UNIT_DIR}/makima.service", 0o644),
+    ("systemd/deskpad-watch.service", f"{UNIT_DIR}/deskpad-watch.service", 0o644),
+]
 
 # ---------------------------------------------------------------- buttons
 BUTTONS = [  # (code, short name) in display order
@@ -414,6 +425,36 @@ def cmd_reset():
     st = copy.deepcopy(DEFAULT); st["prefs"] = prefs
     save(st); ok()
 
+# ---------------------------------------------------------------- setup
+def have_packages():
+    try: import evdev  # noqa: F401
+    except Exception: return False
+    return shutil.which("makima") is not None
+
+def setup_state():
+    installed = all(os.path.exists(dst) for _, dst, _ in SETUP_FILES)
+    current = installed and all(open(os.path.join(ROOT, src), "rb").read() == open(dst, "rb").read()
+                                for src, dst, _ in SETUP_FILES if os.path.exists(os.path.join(ROOT, src)))
+    enabled = subprocess.run(["systemctl", "--user", "is-enabled", "-q", "makima", "deskpad-watch"]).returncode == 0
+    return {"packages": have_packages(), "installed": installed and enabled, "current": current}
+
+def cmd_setup():
+    if not have_packages():
+        fail("need_packages", "install makima-bin and python-evdev first")
+    for src, dst, mode in SETUP_FILES:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, src), dst + ".tmp"); os.chmod(dst + ".tmp", mode); os.replace(dst + ".tmp", dst)
+    os.makedirs(CONF_DIR, exist_ok=True)
+    if not glob.glob(f"{CONF_DIR}/*.toml"):   # чужий конфіг makima не чіпаємо
+        for f in glob.glob(os.path.join(ROOT, "config", "makima", "*.toml")):
+            shutil.copyfile(f, os.path.join(CONF_DIR, os.path.basename(f)))
+    sc = lambda *a: subprocess.run(["systemctl", "--user", *a], capture_output=True)
+    sc("daemon-reload"); sc("reset-failed", "makima", "deskpad-watch")
+    sc("enable", "makima", "deskpad-watch"); sc("restart", "makima", "deskpad-watch")
+    time.sleep(1.0)
+    if not makima_ok(): fail("makima_failed", "makima did not start")
+    print(json.dumps({"ok": True}))
+
 def cmd_data():
     st = load_state()
     bindings = {}
@@ -431,14 +472,14 @@ def cmd_data():
         "layers": st["layers"], "sticks": st["sticks"], "settings": st["settings"], "prefs": st["prefs"],
         "bindings": bindings, "groups": GROUPS,
         "catalog": [{"group": a["group"], "id": a["id"], "icon": a["icon"], "label": a["label"]} for a in ACTIONS.values()],
-        "theme": theme,
+        "theme": theme, "setup": setup_state(),
     }, ensure_ascii=False))
 
 def main():
     a = sys.argv[1:] or ["data"]
     cmds = {"data": (cmd_data, (0,)), "bind": (cmd_bind, (3, 4)), "custom": (cmd_custom, (5,)), "unbind": (cmd_unbind, (2,)),
             "modifier": (cmd_modifier, (2,)), "stick": (cmd_stick, (2,)), "set": (cmd_set, (2,)), "pref": (cmd_pref, (2,)),
-            "reset": (cmd_reset, (0,))}
+            "reset": (cmd_reset, (0,)), "setup": (cmd_setup, (0,))}
     if a[0] not in cmds or len(a) - 1 not in cmds[a[0]][1]:
         sys.exit(__doc__)
     cmds[a[0]][0](*a[1:])

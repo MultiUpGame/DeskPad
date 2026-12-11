@@ -77,7 +77,7 @@ def save(im, box, name):
 def toggle(): subprocess.run(["omarchy-shell", "deskpad", "toggle"])
 
 # скріни завжди англійською; мову користувача повертаємо в кінці
-HELPER = os.path.join(ROOT, "plugin", "bin", "deskpad")
+HELPER = os.path.join(ROOT, "bin", "deskpad")
 user_lang = (json.loads(sh(HELPER, "data")).get("prefs") or {}).get("lang") or "system"
 sh(HELPER, "pref", "lang", "en")
 import atexit

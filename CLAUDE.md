@@ -3,7 +3,7 @@
 Gamepad → desktop control for Omarchy. Owner: multi-man (Ukrainian-speaking; reply in Ukrainian).
 
 ## Layout
-- `plugin/` — Omarchy shell plugin `multi-man.deskpad` (kind overlay). `DeskPad.qml`, helper `plugin/bin/deskpad` (data / set / pref).
+- Repo root = the Omarchy shell plugin `multi-man.deskpad` (kind overlay), so `omarchy plugin add <repo>` works: `manifest.json`, `DeskPad.qml`, helper `bin/deskpad` (data / bind / pref / setup …), `i18n/`. `bin/deskpad setup` installs the services from `service/`, `systemd/`, `config/`.
   Shell IPC target `deskpad`: `omarchy-shell deskpad toggle`, `omarchy-shell deskpad hint xbox|lt|none`.
 - `service/deskpad-watch.py` — user service: sticks (own uinput "DeskPad Sticks"), hint bar trigger, game mode (Xbox+View 1 s), layout sync. Not grabbing the pad (makima GRAB_DEVICE=false). Test with a fake pad: `DESKPAD_DEV=/dev/input/eventN`.
 - `bin/gamepad-mode`, `bin/gamepad-help`; `systemd/` user units; `config/makima/` default bindings.
@@ -12,7 +12,7 @@ Gamepad → desktop control for Omarchy. Owner: multi-man (Ukrainian-speaking; r
 ## Rules
 - QML: `textFormat: Text.PlainText` for anything from config. No `layer`/`Binding` names (clash with QtQuick).
 - Never let a change lock the user out: View (cheatsheet) and Xbox+View (game mode) must always exist.
-- Bump version in `plugin/manifest.json` + CHANGELOG for every user-visible change; 1.0.0 = first public release (GitHub + Omarchy plugins site).
+- Bump version in `manifest.json` + CHANGELOG for every user-visible change; 1.0.0 = first public release (GitHub + Omarchy plugins site).
 
 ## Roadmap to 1.0 — in-plugin binding editor (agreed with the user 2026-12-11)
 - "✎ Редагувати" toggle. View mode = only bound buttons (as now). Edit mode = every button incl. empty ("— не призначено").

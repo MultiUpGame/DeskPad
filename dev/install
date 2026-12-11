@@ -1,7 +1,9 @@
 #!/bin/bash
 # DeskPad: install this project into Omarchy.
 #
-#   dev/install          copy plugin + watcher + scripts, install/enable user services
+#   dev/install          copy the plugin, then `bin/deskpad setup` (watcher, scripts, user services)
+#
+# Users install with `omarchy plugin add <repo>`; this script is for development.
 #   dev/install sync     copy the plugin only (the shell reloads the new build)
 #
 # The plugin goes into a fresh v<time>/ subfolder and the manifest is pointed at
@@ -19,8 +21,9 @@ sync_plugin() {
   stamp="v$(date +%s%3N)"
   stage="$DEST/$stamp"
   mkdir -p "$stage"
-  rsync -a --exclude manifest.json "$SRC/plugin/" "$stage/"
-  python3 -I - "$SRC/plugin/manifest.json" "$DEST/manifest.json" "$stamp" <<'PY'
+  # той самий набір файлів, що й у репозиторії (omarchy plugin add клонує його цілим)
+  rsync -a --relative "$SRC/./DeskPad.qml" "$SRC/./bin" "$SRC/./i18n" "$SRC/./service" "$SRC/./systemd" "$SRC/./config" "$stage/"
+  python3 -I - "$SRC/manifest.json" "$DEST/manifest.json" "$stamp" <<'PY'
 import json, os, sys
 source, target, stamp = sys.argv[1:4]
 manifest = json.load(open(source))
@@ -50,21 +53,7 @@ PY
 }
 
 install_rest() {
-  command -v makima >/dev/null || { echo "makima is missing: omarchy pkg add makima-bin"; exit 1; }
-  python3 -c "import evdev" 2>/dev/null || { echo "python-evdev is missing: omarchy pkg add python-evdev"; exit 1; }
-  install -Dm755 "$SRC/service/deskpad-watch.py" "$HOME/.local/share/deskpad/deskpad-watch.py"
-  install -Dm755 "$SRC/bin/gamepad-mode" "$HOME/.local/bin/gamepad-mode"
-  install -Dm755 "$SRC/bin/gamepad-help" "$HOME/.local/bin/gamepad-help"
-  install -Dm644 "$SRC/systemd/makima.service" "$HOME/.config/systemd/user/makima.service"
-  install -Dm644 "$SRC/systemd/deskpad-watch.service" "$HOME/.config/systemd/user/deskpad-watch.service"
-  mkdir -p "$HOME/.config/makima"
-  if ! ls "$HOME/.config/makima/"*.toml >/dev/null 2>&1; then
-    cp "$SRC/config/makima/"*.toml "$HOME/.config/makima/"
-    echo "Default makima config installed"
-  fi
-  systemctl --user daemon-reload
-  systemctl --user enable --now makima deskpad-watch
-  systemctl --user restart makima deskpad-watch
+  "$SRC/bin/deskpad" setup
 }
 
 case "${1:-all}" in

@@ -213,7 +213,15 @@ Item {
         command: [root.helper, "data"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { const d = JSON.parse(text); if (d.ok) root.model = d } catch (e) { console.warn("deskpad: bad data", e) }
+                try {
+                    const d = JSON.parse(text)
+                    if (d.ok) {
+                        root.model = d
+                        // плагін оновили (omarchy plugin update) — тихо оновлюємо встановлені служби
+                        const st = d.setup || {}
+                        if (st.packages && st.installed && !st.current && !root.busy) root.run(["setup"])
+                    }
+                } catch (e) { console.warn("deskpad: bad data", e) }
             }
         }
     }
@@ -222,6 +230,15 @@ Item {
         const p = Object.assign({}, root.model.prefs || {}); p[name] = value
         root.model = Object.assign({}, root.model, { prefs: p })
         Quickshell.execDetached([root.helper, "pref", name, typeof value === "string" ? (value || "system") : (value ? "true" : "false")])
+    }
+    readonly property var setupState: root.model.setup || ({ packages: true, installed: true, current: true })
+    readonly property bool needsSetup: !root.setupState.packages || !root.setupState.installed
+    function doSetup() {
+        if (root.setupState.packages) { root.run(["setup"]); return }
+        // пакетів нема — ставимо в терміналі (там пароль), потім одразу setup
+        Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation",
+            "omarchy pkg add makima-bin python-evdev && '" + root.helper + "' setup >/dev/null && echo DeskPad is ready"])
+        root.dismiss()
     }
     function applySetting(key, value) { run(["set", key, String(Math.round(value))]) }
 
@@ -733,6 +750,27 @@ Item {
                     }
                 }
 
+                BorderSurface {   // служби геймпада ще не встановлені
+                    visible: root.needsSetup
+                    width: content.width
+                    height: setupRow.implicitHeight + Style.spacing.xxl * 2
+                    radius: root.corner
+                    color: Util.alpha(root.accent, 0.12)
+                    Row {
+                        id: setupRow
+                        anchors.centerIn: parent
+                        spacing: Style.spacing.xxl
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.tr(root.setupState.packages ? "setup.text" : "setup.textPackages")
+                        }
+                        Btn {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.tr(root.setupState.packages ? "setup.button" : "setup.buttonPackages")
+                            onClicked: root.doSetup()
+                        }
+                    }
+                }
                 Rectangle { width: content.width; height: 1; color: root.subtle }
 
                 // Кнопки навколо малюнка: обидві колонки однакової ширини — малюнок по центру

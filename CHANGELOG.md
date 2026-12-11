@@ -3,8 +3,12 @@
 Versions follow semver. 0.x are pre-releases; 1.0.0 is the first public release.
 
 
+
+## 0.6.0
+- Installs like any Omarchy plugin: `omarchy plugin add https://github.com/MultiUpGame/DeskPad` (the repo root is the plugin).
+- `bin/deskpad setup` installs the gamepad services; DeskPad offers a **Set up** button when they are missing and refreshes them after a plugin update.
 ## 0.5.0
-- English interface by default; translations for all 50 Omarchy languages (`plugin/i18n/`).
+- English interface by default; translations for all 50 Omarchy languages (`i18n/`).
 - Language button in the header: follow Omarchy's language or pick your own.
 - Fix: the card stayed wide after leaving edit mode.
 - Fix: Esc in the language picker closed the whole window.
