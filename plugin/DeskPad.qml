@@ -370,7 +370,7 @@ Item {
             text: "󰊴"
             color: root.bg
             font.family: root.font
-            font.pixelSize: logo.size * 0.44
+            font.pixelSize: logo.size * 0.62
         }
     }
 
