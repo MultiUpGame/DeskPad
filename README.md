@@ -31,6 +31,24 @@ dev/install
 enables it, installs the `makima` and `deskpad-watch` user services and the
 `gamepad-mode` / `gamepad-help` commands. An existing makima config is kept.
 
+## Screenshots
+
+The cheatsheet (View button). Click a stick to change its role, speed and dead zone:
+
+![DeskPad cheatsheet](media/screens/deskpad.png)
+
+Edit mode shows every button; click one to pick an action:
+
+![Edit mode](media/screens/editing.png)
+![Action picker](media/screens/picker.png)
+
+While you hold LT or Xbox, a hint bar at the bottom shows what each button does:
+
+![LT hint](media/screens/hint-lt.png)
+![Xbox hint](media/screens/hint-xbox.png)
+
+The interface is in Ukrainian for now. Regenerate these with `python3 -I dev/media/capture.py`.
+
 ## Configure
 
 Bindings live in `~/.config/makima/<device name>.toml`. Each binding line ends
