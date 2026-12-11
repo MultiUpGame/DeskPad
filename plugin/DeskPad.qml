@@ -353,24 +353,37 @@ Item {
     }
 
     // логотип: ромб (повернутий квадрат) з геймпадом
-    component Logo: Item {
+    // логотип: ромб (повернутий квадрат) з геймпадом; відступ від країв однаковий
+    component Logo: Canvas {
         id: logo
         property real size: Style.space(46)
+        property color fill: root.accent
+        property color cut: root.bg
         width: size; height: size
-        Rectangle {
-            anchors.centerIn: parent
-            width: logo.size * 0.72; height: width
-            rotation: 45
-            radius: root.corner
-            color: root.accent
-        }
-        Text {
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            text: "󰊴"
-            color: root.bg
-            font.family: root.font
-            font.pixelSize: logo.size * 0.62
+        onFillChanged: requestPaint()
+        onCutChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            const c = size / 2, R = size / 2
+            ctx.fillStyle = fill
+            ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(size, c); ctx.lineTo(c, size); ctx.lineTo(0, c); ctx.closePath(); ctx.fill()
+            // геймпад у своїх одиницях (найдальша точка від центру: |x|+|y| ≈ 112)
+            const k = 0.78 * R / 112
+            ctx.save(); ctx.translate(c, c + k); ctx.scale(k, k)
+            ctx.fillStyle = cut
+            ctx.beginPath()
+            ctx.moveTo(-44, -38.5); ctx.lineTo(44, -38.5)
+            ctx.bezierCurveTo(60, -38.5, 70, -26.5, 73, -8.5); ctx.lineTo(79, 23.5)
+            ctx.bezierCurveTo(81, 36.5, 69, 44.5, 60, 35.5); ctx.lineTo(44, 19.5); ctx.lineTo(-44, 19.5); ctx.lineTo(-60, 35.5)
+            ctx.bezierCurveTo(-69, 44.5, -81, 36.5, -79, 23.5); ctx.lineTo(-73, -8.5)
+            ctx.bezierCurveTo(-70, -26.5, -60, -38.5, -44, -38.5)
+            ctx.closePath(); ctx.fill()
+            ctx.fillStyle = fill
+            ctx.fillRect(-45, -18.5, 8, 26); ctx.fillRect(-54, -9.5, 26, 8)
+            ctx.beginPath(); ctx.arc(36, -14.5, 6, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.arc(50, -0.5, 6, 0, Math.PI * 2); ctx.fill()
+            ctx.restore()
         }
     }
 
