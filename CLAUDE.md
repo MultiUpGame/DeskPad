@@ -17,7 +17,7 @@ Gamepad → desktop control for Omarchy. Owner: multi-man (Ukrainian-speaking; r
 ## Roadmap to 1.0 — in-plugin binding editor (agreed with the user 2026-12-11)
 - "✎ Редагувати" toggle. View mode = only bound buttons (as now). Edit mode = every button incl. empty ("— не призначено").
 - Click a button (row or on the drawing) → action picker: groups left, actions right, search; plus custom key combo (recorded), custom command, clear.
-- Action groups: mouse; keys (Enter, Esc, Tab, Space, Backspace, Delete, arrows, Home/End, PgUp/PgDn, copy/paste/cut/undo/select all);
+- Action groups: mouse; keys (Enter, Esc, Tab, Space, Backspace, Delete, arrows, Home/End, PgUp/PgDn, copy/paste/cut/undo/redo/select all);
   windows; window groups (Super+G toggle group, move out, next/prev in group…); workspaces (next/prev, 1–10, move window to, scratchpad/hidden Super+S);
   launch (Omarchy menu, apps, terminal, browser, files, Herdr, any .desktop app); system (volume, media, screenshot, recording, notifications, lock, power);
   navigation "Назад/Вперед" (works in browser AND file manager — don't call it "browser"), tabs (next/prev/new/close, reload, zoom);
@@ -26,5 +26,6 @@ Gamepad → desktop control for Omarchy. Owner: multi-man (Ukrainian-speaking; r
   In edit mode each layer lists all buttons; picking an action shows it immediately.
 - Conflicts: picking an action already bound elsewhere → "вже на B — перенести?" → moves it.
 - View/cheatsheet cannot be deleted or cleared — only moved to another button (old place empties).
-- Safety: each change written immediately; backup before write; if makima fails to start → auto-restore; "Скасувати останнє", "Скинути до стандартних".
-- Open question: separate action for short press vs hold (not decided).
+- Safety: each change written immediately; backup before write; if makima fails to start → auto-restore; editor history Undo / Redo (Скасувати / Повторити), "Скинути до стандартних".
+- Postponed to an update after 1.0: separate action for short press vs hold.
+- "Editor" here = the DeskPad binding-edit mode in the plugin (not Unreal). It is used with the gamepad cursor like a mouse (stick + A = left click) — nothing special.
