@@ -1,0 +1,12 @@
+[Unit]
+Description=Makima gamepad remapper (user)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/makima
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

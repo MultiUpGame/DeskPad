@@ -1,0 +1,18 @@
+#!/bin/bash
+# gamepad-mode on|off|toggle|status
+#   on  — геймпад керує ПК (makima)
+#   off — ігровий режим: makima вимкнена; повернути: тримай Xbox + View 1 с (deskpad-watch)
+set -u
+notify() { notify-send -a "Геймпад" -i input-gaming "$1" "${2:-}" 2>/dev/null || true; }
+case "${1:-toggle}" in
+  on)
+    systemctl --user start makima && notify "󰊴 Керування ПК увімкнено" "Шпаргалка: кнопка View"
+    ;;
+  off)
+    systemctl --user stop makima
+    notify "󰊴 Ігровий режим" "Геймпад віддано іграм. Повернути: тримай Xbox + View 1 с"
+    ;;
+  toggle) systemctl --user is-active -q makima && exec "$0" off || exec "$0" on ;;
+  status) systemctl --user is-active -q makima && echo "on (керування ПК)" || echo "off (ігровий режим)" ;;
+  *) echo "usage: gamepad-mode on|off|toggle|status"; exit 2 ;;
+esac

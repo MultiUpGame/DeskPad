@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""DeskPad helper.
+  deskpad data              -> JSON: bindings (from #@ labels), stick settings, theme palette
+  deskpad set KEY VALUE     -> change a [settings] value (stick speed / deadzone), restart makima
+  deskpad pref NAME VALUE   -> DeskPad own preference (hint: true/false) in ~/.config/deskpad/settings.json
+"""
+import glob, json, os, re, subprocess, sys, tomllib
+
+HOME = os.path.expanduser("~")
+CONF_DIR = os.environ.get("MAKIMA_CONFIG", f"{HOME}/.config/makima")
+PREFS_FILE = f"{HOME}/.config/deskpad/settings.json"
+PREF_DEFAULTS = {"hint": True}
+
+def prefs():
+    try:
+        d = json.load(open(PREFS_FILE))
+    except Exception:
+        d = {}
+    return {k: bool(d.get(k, v)) for k, v in PREF_DEFAULTS.items()}
+
+def set_pref(name, value):
+    if name not in PREF_DEFAULTS:
+        sys.exit(f"unknown pref {name}")
+    d = prefs(); d[name] = value.lower() in ("1", "true", "yes", "on")
+    os.makedirs(os.path.dirname(PREFS_FILE), exist_ok=True)
+    json.dump(d, open(PREFS_FILE, "w"))
+
+ALLOWED = {"LSTICK_SENSITIVITY": (1, 64), "RSTICK_SENSITIVITY": (1, 64),
+           "LSTICK_DEADZONE": (0, 128), "RSTICK_DEADZONE": (0, 128)}
+
+def main_config():
+    for p in sorted(glob.glob(f"{CONF_DIR}/*.toml")):
+        if "::" not in os.path.basename(p) and not os.path.basename(p).startswith("."):
+            return p
+    return None
+
+def data():
+    path = main_config()
+    items, settings = [], {}
+    if path:
+        section = ""
+        for line in open(path, encoding="utf-8"):
+            s = line.strip()
+            m = re.match(r"^\[(\w+)\]", s)
+            if m:
+                section = m.group(1); continue
+            m = re.match(r'^#@@\s+([A-Z0-9_-]+)\s+(.*?)\s*\|\s*(.+)$', s)          # doc-only line
+            if not m:
+                m = re.match(r'^([A-Z0-9_-]+)\s*=.*#@\s*(.*?)\s*\|\s*(.+)$', s)
+            if m:
+                key, icon, label = m.groups()
+                if section == "settings" and key in ("LSTICK", "RSTICK"):
+                    pass
+                items.append({"key": key[:40], "icon": icon[:8], "label": label.strip()[:80]})
+        try:
+            settings = tomllib.load(open(path, "rb")).get("settings", {})
+        except Exception:
+            settings = {}
+    theme = {}
+    try:
+        theme = tomllib.load(open(f"{HOME}/.local/state/omarchy/current/theme/colors.toml", "rb"))
+    except Exception:
+        pass
+    active = subprocess.run(["systemctl", "--user", "is-active", "-q", "makima"]).returncode == 0
+    print(json.dumps({"items": items, "settings": settings, "theme": theme,
+                      "active": active, "prefs": prefs(), "config": path or ""}, ensure_ascii=False))
+
+def set_value(key, value):
+    if key not in ALLOWED:
+        sys.exit(f"unknown key {key}")
+    lo, hi = ALLOWED[key]
+    v = max(lo, min(hi, int(float(value))))
+    path = main_config()
+    text = open(path, encoding="utf-8").read()
+    pat = re.compile(rf'^({key}\s*=\s*)"[^"]*"', re.M)
+    text = pat.sub(rf'\g<1>"{v}"', text) if pat.search(text) else text.replace("[settings]\n", f'[settings]\n{key} = "{v}"\n', 1)
+    open(path, "w", encoding="utf-8").write(text)
+    subprocess.run(["systemctl", "--user", "restart", "makima"])
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "data"
+    if cmd == "data": data()
+    elif cmd == "set" and len(sys.argv) == 4: set_value(sys.argv[2], sys.argv[3])
+    elif cmd == "pref" and len(sys.argv) == 4: set_pref(sys.argv[2], sys.argv[3])
+    else: sys.exit(__doc__)

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "multi-man.deskpad",
+  "name": "DeskPad",
+  "version": "0.3.0",
+  "author": "multi-man",
+  "license": "MIT",
+  "description": "Control the desktop with a gamepad (makima): button cheatsheet and stick settings.",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "DeskPad.qml"
+  }
+}

@@ -1,0 +1,74 @@
+#!/bin/bash
+# DeskPad: install this project into Omarchy.
+#
+#   dev/install          copy plugin + watcher + scripts, install/enable user services
+#   dev/install sync     copy the plugin only (the shell reloads the new build)
+#
+# The plugin goes into a fresh v<time>/ subfolder and the manifest is pointed at
+# it: otherwise the Omarchy shell keeps running old compiled QML.
+# An existing makima config is never overwritten; the default is copied only
+# when the user has none.
+set -euo pipefail
+
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ID="multi-man.deskpad"
+DEST="$HOME/.config/omarchy/plugins/$ID"
+
+sync_plugin() {
+  local stamp stage keep
+  stamp="v$(date +%s%3N)"
+  stage="$DEST/$stamp"
+  mkdir -p "$stage"
+  rsync -a --exclude manifest.json "$SRC/plugin/" "$stage/"
+  python3 -I - "$SRC/plugin/manifest.json" "$DEST/manifest.json" "$stamp" <<'PY'
+import json, os, sys
+source, target, stamp = sys.argv[1:4]
+manifest = json.load(open(source))
+manifest["entryPoints"] = {k: f"{stamp}/{v}" for k, v in manifest["entryPoints"].items()}
+open(target + ".tmp", "w").write(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+os.replace(target + ".tmp", target)
+PY
+  keep="$(find "$DEST" -mindepth 1 -maxdepth 1 -type d -name 'v[0-9]*' -printf '%f\n' | sort | tail -n 2)"
+  find "$DEST" -mindepth 1 -maxdepth 1 ! -name manifest.json -print0 | while IFS= read -r -d '' entry; do
+    grep -qxF "$(basename "$entry")" <<<"$keep" || rm -rf -- "$entry"
+  done
+  echo "Plugin copied to $stage"
+}
+
+enable_plugin() {
+  python3 -I - "$HOME/.config/omarchy/shell.json" "$ID" <<'PY'
+import json, os, sys
+path, pid = sys.argv[1:3]
+data = json.load(open(path)) if os.path.exists(path) else {}
+plugins = data.setdefault("plugins", [])
+if not any(p.get("id") == pid for p in plugins):
+    plugins.append({"id": pid})
+    open(path + ".tmp", "w").write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    os.replace(path + ".tmp", path)
+    print("Enabled", pid, "in shell.json")
+PY
+}
+
+install_rest() {
+  command -v makima >/dev/null || { echo "makima is missing: omarchy pkg add makima-bin"; exit 1; }
+  python3 -c "import evdev" 2>/dev/null || { echo "python-evdev is missing: omarchy pkg add python-evdev"; exit 1; }
+  install -Dm755 "$SRC/service/deskpad-watch.py" "$HOME/.local/share/deskpad/deskpad-watch.py"
+  install -Dm755 "$SRC/bin/gamepad-mode" "$HOME/.local/bin/gamepad-mode"
+  install -Dm755 "$SRC/bin/gamepad-help" "$HOME/.local/bin/gamepad-help"
+  install -Dm644 "$SRC/systemd/makima.service" "$HOME/.config/systemd/user/makima.service"
+  install -Dm644 "$SRC/systemd/deskpad-watch.service" "$HOME/.config/systemd/user/deskpad-watch.service"
+  mkdir -p "$HOME/.config/makima"
+  if ! ls "$HOME/.config/makima/"*.toml >/dev/null 2>&1; then
+    cp "$SRC/config/makima/"*.toml "$HOME/.config/makima/"
+    echo "Default makima config installed"
+  fi
+  systemctl --user daemon-reload
+  systemctl --user enable --now makima deskpad-watch
+  systemctl --user restart makima deskpad-watch
+}
+
+case "${1:-all}" in
+  sync) sync_plugin ;;
+  all) sync_plugin; enable_plugin; install_rest; echo "DeskPad installed" ;;
+  *) echo "usage: dev/install [all|sync]"; exit 2 ;;
+esac

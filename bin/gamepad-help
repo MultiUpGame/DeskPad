@@ -1,0 +1,3 @@
+#!/bin/bash
+# DeskPad: відкрити/закрити шпаргалку геймпада (плагін Omarchy multi-man.deskpad)
+exec omarchy-shell shell toggle multi-man.deskpad
