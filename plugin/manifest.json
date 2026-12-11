@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "multi-man.deskpad",
   "name": "DeskPad",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": "multi-man",
   "license": "MIT",
   "description": "Control the desktop with a gamepad (makima): button cheatsheet and stick settings.",

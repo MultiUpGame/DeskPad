@@ -47,7 +47,7 @@ While you hold LT or Xbox, a hint bar at the bottom shows what each button does:
 ![LT hint](media/screens/hint-lt.png)
 ![Xbox hint](media/screens/hint-xbox.png)
 
-The interface is in Ukrainian for now. Regenerate these with `python3 -I dev/media/capture.py`.
+
 
 ## Configure
 

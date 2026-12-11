@@ -71,8 +71,38 @@ Item {
         "BTN_START", "BTN_MODE", "KEY_RECORD", "BTN_DPAD_UP", "BTN_DPAD_DOWN", "BTN_DPAD_LEFT", "BTN_DPAD_RIGHT",
         "BTN_TL", "BTN_TR", "ABS_Z", "ABS_RZ"]
 
-    readonly property var layerTitles: ({ lt: "режим вікна", xbox: "дії" })
-    readonly property var roleNames: ({ cursor: "курсор", scroll: "прокрутка", off: "вимкнено" })
+    readonly property var layerTitles: ({ lt: tr("layer.lt"), xbox: tr("layer.xbox") })
+    readonly property var roleNames: ({ cursor: tr("role.cursor"), scroll: tr("role.scroll"), off: tr("role.off") })
+
+    // --- мова: вибрана в DeskPad, інакше та, що в Omarchy (Setup > Language) ---
+    readonly property string omPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
+    readonly property string sysLang: Commons.I18n.language
+    readonly property string lang: (model.prefs && model.prefs.lang) || sysLang
+    readonly property string baseLang: lang.split("-")[0]
+    readonly property string i18nDir: Qt.resolvedUrl("i18n").toString().replace("file://", "")
+    function parseJson(raw) { try { const v = JSON.parse(raw || "{}"); return v && typeof v === "object" ? v : ({}) } catch (e) { return ({}) } }
+    readonly property var enStrings: parseJson(enFile.text())
+    readonly property var baseStrings: parseJson(baseFile.text())
+    readonly property var langStrings: parseJson(langFile.text())
+    readonly property var locales: parseJson(localesFile.text())
+    readonly property var languages: Object.keys(locales).sort((a, b) =>
+        (locales[a].englishName || a).localeCompare(locales[b].englishName || b))
+    FileView { id: enFile; path: root.i18nDir + "/en.json"; blockLoading: true; printErrors: false }
+    FileView { id: baseFile; path: root.baseLang !== root.lang && root.baseLang !== "en" ? root.i18nDir + "/" + root.baseLang + ".json" : ""; blockLoading: true; printErrors: false }
+    FileView { id: langFile; path: root.lang !== "en" ? root.i18nDir + "/" + root.lang + ".json" : ""; blockLoading: true; printErrors: false }
+    FileView { id: localesFile; path: root.omPath + "/default/i18n/locales.json"; blockLoading: true; printErrors: false }
+    function tr(key, fallback) {
+        const v = root.langStrings[key] || root.baseStrings[key] || root.enStrings[key]
+        return (typeof v === "string" && v.length) ? v : (fallback !== undefined ? fallback : key)
+    }
+    function actionLabel(a) { return !a ? "" : (a.id === "custom" ? a.label : tr("action." + a.id, a.label)) }
+    // найширший підпис серед рядків, які є зараз (Repeater, а не children: видалені рядки там ще висять якийсь час)
+    function maxLabelOf(rep) {
+        let m = 0
+        for (let i = 0; i < rep.count; i++) { const it = rep.itemAt(i); if (it) m = Math.max(m, it.labelNeed) }
+        return m
+    }
+    function langName(code) { const l = root.locales[code]; return l ? l.name : code }
 
     // --- дані ---
     function bindingOf(layer, code) { return ((model.bindings || {})[layer] || {})[code] || null }
@@ -84,19 +114,19 @@ Item {
             if (code === "LSTICK" || code === "RSTICK") {
                 const role = (model.sticks || {})[code] || (code === "RSTICK" ? "cursor" : "scroll")
                 out.push({ layer: "stick", code: code, icon: code === "RSTICK" ? "󰆽" : "󰡏",
-                           label: (code === "RSTICK" ? "Правий стік — " : "Лівий стік — ") + roleNames[role]
-                                  + (code === "LSTICK" && role !== "cursor" ? " (з LT — курсор)" : ""), empty: false })
+                           label: tr(code === "RSTICK" ? "row.rstick" : "row.lstick").arg(roleNames[role])
+                                  + (code === "LSTICK" && role !== "cursor" ? tr("row.lstick.lt") : ""), empty: false })
                 continue
             }
             const mod = layerOfModifier(code)
             if (mod) {
                 out.push({ layer: "mod", code: code, which: mod, icon: mod === "lt" ? "󰖲" : "󰕮",
-                           label: "Тримай — шар " + chipName(code), empty: false })
+                           label: tr("row.layer").arg(chipName(code)), empty: false })
                 continue
             }
             const b = bindingOf("base", code)
-            if (b) out.push({ layer: "base", code: code, icon: b.icon, label: b.label, id: b.id, empty: false })
-            else if (editing) out.push({ layer: "base", code: code, icon: "", label: "— не призначено", empty: true })
+            if (b) out.push({ layer: "base", code: code, icon: b.icon, label: actionLabel(b), id: b.id, empty: false })
+            else if (editing) out.push({ layer: "base", code: code, icon: "", label: tr("row.empty"), empty: true })
         }
         return out
     }
@@ -110,8 +140,8 @@ Item {
         for (const btn of (model.buttons || [])) {
             if (btn.code === model.layers[layer]) continue
             const b = bindingOf(layer, btn.code)
-            if (b) out.push({ layer: layer, code: btn.code, icon: b.icon, label: b.label, id: b.id, empty: false })
-            else if (editing || forceAll) out.push({ layer: layer, code: btn.code, icon: "", label: "— не призначено", empty: true })
+            if (b) out.push({ layer: layer, code: btn.code, icon: b.icon, label: actionLabel(b), id: b.id, empty: false })
+            else if (editing || forceAll) out.push({ layer: layer, code: btn.code, icon: "", label: tr("row.empty"), empty: true })
         }
         return out
     }
@@ -137,7 +167,8 @@ Item {
     readonly property var shownActions: {
         const q = root.search.trim().toLowerCase()
         const list = model.catalog || []
-        if (q) return list.filter(a => a.label.toLowerCase().indexOf(q) >= 0 || a.group.toLowerCase().indexOf(q) >= 0)
+        if (q) return list.filter(a => root.actionLabel(a).toLowerCase().indexOf(q) >= 0 || a.label.toLowerCase().indexOf(q) >= 0
+                                       || root.tr("group." + a.group, a.group).toLowerCase().indexOf(q) >= 0)
         return list.filter(a => a.group === root.currentGroup)
     }
 
@@ -161,7 +192,7 @@ Item {
     // --- запис змін через helper ---
     function run(args) {
         if (root.busy) return
-        root.busy = true; root.message = "Зберігаю…"
+        root.busy = true; root.message = tr("ui.saving")
         writer.command = [root.helper].concat(args)
         writer.running = true
     }
@@ -169,10 +200,10 @@ Item {
         id: writer
         stdout: StdioCollector {
             onStreamFinished: {
-                let res = { ok: false, error: "немає відповіді" }
+                let res = { ok: false, code: "no_answer", error: "no answer" }
                 try { res = JSON.parse(text) } catch (e) {}
                 root.busy = false
-                root.message = res.ok ? "" : ("⚠ " + (res.error || "помилка"))
+                root.message = res.ok ? "" : ("⚠ " + tr("err." + (res.code || "unknown"), res.error || "error"))
                 root.reload()
             }
         }
@@ -190,7 +221,7 @@ Item {
     function setPref(name, value) {
         const p = Object.assign({}, root.model.prefs || {}); p[name] = value
         root.model = Object.assign({}, root.model, { prefs: p })
-        Quickshell.execDetached([root.helper, "pref", name, value ? "true" : "false"])
+        Quickshell.execDetached([root.helper, "pref", name, typeof value === "string" ? (value || "system") : (value ? "true" : "false")])
     }
     function applySetting(key, value) { run(["set", key, String(Math.round(value))]) }
 
@@ -212,6 +243,15 @@ Item {
         root.pick = { layer: layer, code: model.layers[layer] }
         Qt.callLater(function() { navKeys.forceActiveFocus() })
     }
+    function openLangPick() {
+        root.confirm = null
+        const list = [""].concat(root.languages)
+        root.navIndex = Math.max(0, list.indexOf((model.prefs && model.prefs.lang) || ""))
+        root.pickMode = "lang"
+        root.pick = { layer: "base", code: "" }
+        Qt.callLater(function() { navKeys.forceActiveFocus() })
+    }
+    function chooseLang(code) { setPref("lang", code); closePick() }
     function closePick() {
         root.pick = null; root.confirm = null; root.search = ""
         Qt.callLater(function() { keyCatcher.forceActiveFocus() })
@@ -220,13 +260,13 @@ Item {
     function chooseAction(a) {
         if (!a || !root.pick) return
         const p = root.pick
-        if (a.id === "cheatsheet" && p.layer !== "base") { root.message = "⚠ шпаргалка може бути тільки на звичайній кнопці"; return }
+        if (a.id === "cheatsheet" && p.layer !== "base") { root.message = "⚠ " + tr("err.cheatsheet_base"); return }
         const elsewhere = placesOf(a.id).filter(x => !(x.layer === p.layer && x.code === p.code))
         if (elsewhere.length && a.id !== "cheatsheet") {
             root.confirm = {
-                text: "«" + a.label + "» вже на " + elsewhere.map(placeText).join(", ") + ".",
-                yesLabel: "Перенести сюди", yes: function() { root.run(["bind", p.layer, p.code, a.id, "move"]); root.closePick() },
-                altLabel: "Залишити і там", alt: function() { root.run(["bind", p.layer, p.code, a.id]); root.closePick() }
+                text: tr("confirm.move").arg(actionLabel(a)).arg(elsewhere.map(placeText).join(", ")),
+                yesLabel: tr("confirm.move.yes"), yes: function() { root.run(["bind", p.layer, p.code, a.id, "move"]); root.closePick() },
+                altLabel: tr("confirm.move.alt"), alt: function() { root.run(["bind", p.layer, p.code, a.id]); root.closePick() }
             }
             Qt.callLater(function() { navKeys.forceActiveFocus() })
             return
@@ -244,9 +284,8 @@ Item {
         const b = bindingOf("base", code)
         const go = function() { root.run(["modifier", layer, code]); root.closePick() }
         if (b) {
-            root.confirm = { text: chipName(code) + " зараз робить «" + b.label + "». Ця дія зникне, а кнопка "
-                                   + chipName(model.layers[layer]) + " стане вільною.",
-                             yesLabel: "Зробити кнопкою шару", yes: go, altLabel: "", alt: null }
+            root.confirm = { text: tr("confirm.mod").arg(chipName(code)).arg(actionLabel(b)).arg(chipName(model.layers[layer])),
+                             yesLabel: tr("confirm.mod.yes"), yes: go, altLabel: "", alt: null }
             Qt.callLater(function() { navKeys.forceActiveFocus() })
         } else go()
     }
@@ -266,6 +305,15 @@ Item {
             else if (k === Qt.Key_Up) step = -3; else if (k === Qt.Key_Down) step = 3
             if (step) { root.navIndex = Math.max(0, Math.min(n - 1, root.navIndex + step)); event.accepted = true }
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) { chooseModifier(model.buttons[root.navIndex].code); event.accepted = true }
+            return
+        }
+        if (root.pickMode === "lang") {
+            const n = root.languages.length + 1
+            let step = 0
+            if (k === Qt.Key_Left) step = -1; else if (k === Qt.Key_Right) step = 1
+            else if (k === Qt.Key_Up) step = -4; else if (k === Qt.Key_Down) step = 4
+            if (step) { root.navIndex = Math.max(0, Math.min(n - 1, root.navIndex + step)); event.accepted = true }
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) { chooseLang(root.navIndex === 0 ? "" : root.languages[root.navIndex - 1]); event.accepted = true }
             return
         }
         if (root.pickMode !== "action") return
@@ -508,7 +556,7 @@ Item {
             }
         }
         Label {
-            text: "тримай " + root.chipName(root.model.layers[lt.which]) + " — " + root.layerTitles[lt.which]
+            text: root.tr("layer.title").arg(root.chipName(root.model.layers[lt.which])).arg(root.layerTitles[lt.which])
             font.pixelSize: Style.font.heading
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
@@ -611,6 +659,7 @@ Item {
                 anchors.fill: parent
                 focus: true
                 Keys.onPressed: function(event) {
+                    if (root.pick) { root.pickKey(event); return }   // вікно вибору відкрите, а фокус тут — віддаємо йому
                     if (event.key === Qt.Key_Escape) { root.dismiss(); event.accepted = true }
                 }
             }
@@ -619,6 +668,9 @@ Item {
                 id: content
                 anchors.centerIn: parent
                 spacing: Style.spacing.huge
+                // ширина — з самого вмісту; рядки з width: content.width її не розпирають (інакше картка не звужується назад)
+                width: Math.max(topArea.width, layersRow.implicitWidth, hintItem.implicitWidth,
+                                headerRow.implicitWidth + headerButtons.implicitWidth + Style.space(40))
 
                 // Заголовок
                 Item {
@@ -634,10 +686,10 @@ Item {
                             Label { text: "DeskPad"; font.pixelSize: Style.font.display; font.bold: true }
                             Label {
                                 text: root.editing
-                                    ? "Редагування: клікни на кнопку — вибрати дію  ·  на LT / Xbox — змінити кнопку шару"
+                                    ? root.tr("ui.subtitle.editing")
                                     : (root.model.active
-                                        ? "Геймпад керує ПК  ·  клікни на стік, щоб налаштувати  ·  View — закрити"
-                                        : "Ігровий режим: керування вимкнено  ·  тримай Xbox + View 1 с — увімкнути")
+                                        ? root.tr("ui.subtitle")
+                                        : root.tr("ui.subtitle.game"))
                                 color: root.editing ? root.accent : (root.model.active ? root.muted : root.accent)
                                 font.pixelSize: Style.font.body
                             }
@@ -657,20 +709,24 @@ Item {
                         }
                         Btn {
                             visible: root.editing && !root.confirmReset
-                            text: "Скинути до стандартних"
+                            text: root.tr("ui.reset")
                             danger: true
                             onClicked: root.confirmReset = true
                         }
-                        Label { visible: root.confirmReset; text: "Скинути всі кнопки?"; anchors.verticalCenter: parent.verticalCenter }
+                        Label { visible: root.confirmReset; text: root.tr("ui.reset.ask"); anchors.verticalCenter: parent.verticalCenter }
                         Btn {
                             visible: root.confirmReset
-                            text: "Так, скинути"
+                            text: root.tr("ui.reset.yes")
                             danger: true
                             onClicked: { root.confirmReset = false; root.closePick(); root.run(["reset"]) }
                         }
-                        Btn { visible: root.confirmReset; text: "Ні"; onClicked: root.confirmReset = false }
+                        Btn { visible: root.confirmReset; text: root.tr("ui.no"); onClicked: root.confirmReset = false }
                         Btn {
-                            text: root.editing ? "✓ Готово" : "✎ Редагувати"
+                            text: "󰗊  " + root.langName(root.lang)
+                            onClicked: root.openLangPick()
+                        }
+                        Btn {
+                            text: root.editing ? "✓ " + root.tr("ui.done") : "✎ " + root.tr("ui.edit")
                             primary: root.editing
                             onClicked: { root.editing = !root.editing; root.closePick(); root.confirmReset = false }
                         }
@@ -696,7 +752,7 @@ Item {
                             width: topArea.colWidth
                             spacing: Style.spacing.xs
                             anchors.verticalCenter: parent.verticalCenter
-                            property real maxLabel: { let m = 0; for (let i = 0; i < children.length; i++) if (children[i].labelNeed !== undefined) m = Math.max(m, children[i].labelNeed); return m }
+                            property real maxLabel: root.maxLabelOf(leftRep)
                             Repeater {
                                 id: leftRep
                                 model: root.leftRows
@@ -796,7 +852,7 @@ Item {
                             width: topArea.colWidth
                             spacing: Style.spacing.xs
                             anchors.verticalCenter: parent.verticalCenter
-                            property real maxLabel: { let m = 0; for (let i = 0; i < children.length; i++) if (children[i].labelNeed !== undefined) m = Math.max(m, children[i].labelNeed); return m }
+                            property real maxLabel: root.maxLabelOf(rightRep)
                             Repeater {
                                 id: rightRep
                                 model: root.rightRows
@@ -886,13 +942,13 @@ Item {
                             }
                         }
                         SettingSlider {
-                            title: "Швидкість"
+                            title: root.tr("stick.speed")
                             settingKey: stickRow.s + "_SENSITIVITY"
                             minimum: 1; maximum: 40; inverted: true
                             raw: root.setting(stickRow.s + "_SENSITIVITY", 12)
                         }
                         SettingSlider {
-                            title: "Мертва зона"
+                            title: root.tr("stick.deadzone")
                             settingKey: stickRow.s + "_DEADZONE"
                             minimum: 0; maximum: 60
                             raw: root.setting(stickRow.s + "_DEADZONE", 8)
@@ -904,6 +960,7 @@ Item {
 
                 // Шари: по колонках згори вниз — A B X Y LB RB … потім хрестовина, View, Menu
                 Row {
+                    id: layersRow
                     spacing: Style.space(50)
                     Column {
                         spacing: Style.spacing.xs
@@ -913,8 +970,8 @@ Item {
                             flow: Grid.TopToBottom
                             rows: root.editing ? Math.max(1, Math.ceil(root.ltRows.length / 2)) : Math.max(1, root.ltRows.length)
                             columnSpacing: Style.space(20)
-                            property real maxLabel: { let m = 0; for (let i = 0; i < children.length; i++) if (children[i].labelNeed !== undefined) m = Math.max(m, children[i].labelNeed); return m }
-                            Repeater { model: root.ltRows; delegate: BindRow { entry: modelData; labelWidth: ltGrid.maxLabel } }
+                            property real maxLabel: root.maxLabelOf(ltRep)
+                            Repeater { id: ltRep; model: root.ltRows; delegate: BindRow { entry: modelData; labelWidth: ltGrid.maxLabel } }
                         }
                     }
                     Column {
@@ -925,13 +982,14 @@ Item {
                             flow: Grid.TopToBottom
                             rows: Math.max(1, Math.ceil(root.xboxRows.length / 2))
                             columnSpacing: Style.space(20)
-                            property real maxLabel: { let m = 0; for (let i = 0; i < children.length; i++) if (children[i].labelNeed !== undefined) m = Math.max(m, children[i].labelNeed); return m }
-                            Repeater { model: root.xboxRows; delegate: BindRow { entry: modelData; labelWidth: xboxGrid.maxLabel } }
+                            property real maxLabel: root.maxLabelOf(xboxRep)
+                            Repeater { id: xboxRep; model: root.xboxRows; delegate: BindRow { entry: modelData; labelWidth: xboxGrid.maxLabel } }
                         }
                     }
                 }
 
                 Item {
+                    id: hintItem
                     implicitWidth: hintRow.implicitWidth
                     implicitHeight: hintRow.implicitHeight
                     Row {
@@ -954,8 +1012,7 @@ Item {
                             }
                         }
                         Label {
-                            text: "Підказка внизу екрана, поки тримаєш " + root.chipName(root.model.layers.xbox)
-                                  + " або " + root.chipName(root.model.layers.lt)
+                            text: root.tr("ui.hintToggle").arg(root.chipName(root.model.layers.xbox)).arg(root.chipName(root.model.layers.lt))
                             anchors.verticalCenter: parent.verticalCenter
                         }
                     }
@@ -1014,12 +1071,13 @@ Item {
                             visible: !!root.pick && root.pick.layer !== "base" && root.pickMode !== "modifier"
                             text: "+"; anchors.verticalCenter: parent.verticalCenter
                         }
-                        Chip { key: root.pick ? root.pick.code : ""; anchors.verticalCenter: parent.verticalCenter }
+                        Chip { visible: root.pickMode !== "lang"; key: root.pick ? root.pick.code : ""; anchors.verticalCenter: parent.verticalCenter }
                         Label {
-                            text: root.pickMode === "modifier" ? "Яка кнопка відкриває шар?"
-                                : root.pickMode === "keys" ? "Своя комбінація клавіш"
-                                : root.pickMode === "command" ? "Своя команда"
-                                : "Що робить ця кнопка?"
+                            text: root.pickMode === "modifier" ? root.tr("pick.title.modifier")
+                                : root.pickMode === "keys" ? root.tr("pick.title.keys")
+                                : root.pickMode === "command" ? root.tr("pick.title.command")
+                                : root.pickMode === "lang" ? root.tr("lang.title")
+                                : root.tr("pick.title.action")
                             font.pixelSize: Style.font.heading
                             font.bold: true
                             anchors.verticalCenter: parent.verticalCenter
@@ -1047,7 +1105,7 @@ Item {
                                     text: root.confirm ? root.confirm.altLabel : ""
                                     onClicked: root.confirm.alt()
                                 }
-                                Btn { text: "Скасувати"; onClicked: root.confirm = null }
+                                Btn { text: root.tr("ui.cancel"); onClicked: root.confirm = null }
                             }
                         }
                     }
@@ -1061,7 +1119,7 @@ Item {
                         Field {
                             id: searchField
                             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                            placeholder: "󰍉  Пошук дії…   ↑↓ ←→ — ходити · Enter — вибрати · Esc — закрити"
+                            placeholder: "󰍉  " + root.tr("pick.search")
                             keyHandler: root.pickKey
                             onTextChanged: { root.search = text; if (text) { root.navCol = 1; root.navIndex = 0 } }
                         }
@@ -1087,7 +1145,7 @@ Item {
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.left: parent.left; anchors.leftMargin: Style.space(10)
-                                    text: modelData
+                                    text: root.tr("group." + modelData, modelData)
                                     color: gRow.sel ? root.accent : root.fg
                                 }
                                 MouseArea {
@@ -1131,16 +1189,16 @@ Item {
                                         width: Style.space(20); horizontalAlignment: Text.AlignHCenter
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
-                                    Label { text: modelData.label + (aRow.isCurrent ? "  ✓" : ""); anchors.verticalCenter: parent.verticalCenter }
+                                    Label { text: root.actionLabel(modelData) + (aRow.isCurrent ? "  ✓" : ""); anchors.verticalCenter: parent.verticalCenter }
                                     Label {
                                         visible: aRow.where.length > 0
-                                        text: "вже на " + aRow.where.map(root.placeText).join(", ")
+                                        text: root.tr("pick.already").arg(aRow.where.map(root.placeText).join(", "))
                                         color: root.muted; font.pixelSize: Style.font.body
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
                                     Label {
                                         visible: !!root.search
-                                        text: "· " + modelData.group
+                                        text: "· " + root.tr("group." + modelData.group, modelData.group)
                                         color: root.muted; font.pixelSize: Style.font.body
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
@@ -1189,10 +1247,10 @@ Item {
                                         width: Style.space(170); elide: Text.ElideRight
                                         font.pixelSize: Style.font.body
                                         color: mCell.b && !mCell.isCurrent ? root.muted : root.accent
-                                        text: mCell.isCurrent ? "зараз ця"
-                                            : mCell.otherLayer ? "кнопка іншого шару"
-                                            : mCell.b ? (mCell.b.id === "cheatsheet" ? "шпаргалка — спершу перенеси" : mCell.b.label)
-                                            : "вільна"
+                                        text: mCell.isCurrent ? root.tr("mod.current")
+                                            : mCell.otherLayer ? root.tr("mod.otherLayer")
+                                            : mCell.b ? (mCell.b.id === "cheatsheet" ? root.tr("mod.cheatsheet") : root.actionLabel(mCell.b))
+                                            : root.tr("mod.free")
                                     }
                                 }
                                 MouseArea {
@@ -1206,12 +1264,47 @@ Item {
                         }
                     }
 
+                    // --- вибір мови ---
+                    Grid {
+                        visible: root.pickMode === "lang"
+                        columns: 4
+                        columnSpacing: Style.spacing.md
+                        rowSpacing: Style.spacing.md
+                        Repeater {
+                            model: [""].concat(root.languages)
+                            delegate: Rectangle {
+                                id: lCell
+                                readonly property bool chosen: ((root.model.prefs && root.model.prefs.lang) || "") === modelData
+                                readonly property bool focused: index === root.navIndex
+                                width: (pickCol.width - Style.spacing.md * 3) / 4; height: Style.space(30)
+                                radius: root.corner
+                                color: focused ? Util.alpha(root.accent, 0.4) : (chosen ? Util.alpha(root.accent, 0.18) : (lArea.containsMouse ? root.subtle : "transparent"))
+                                border.width: 1
+                                border.color: Util.alpha(root.accent, focused || chosen ? 1 : 0.3)
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left; anchors.leftMargin: Style.space(10)
+                                    width: parent.width - Style.space(20); elide: Text.ElideRight
+                                    horizontalAlignment: Text.AlignLeft
+                                    font.pixelSize: Style.font.body
+                                    color: lCell.chosen ? root.accent : root.fg
+                                    text: modelData === "" ? root.tr("lang.system").arg(root.langName(root.sysLang)) : root.langName(modelData)
+                                }
+                                MouseArea { id: lArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.chooseLang(modelData) }
+                            }
+                        }
+                    }
+                    Row {
+                        visible: root.pickMode === "lang"
+                        Btn { text: root.tr("ui.cancel"); onClicked: root.closePick() }
+                    }
+
                     // --- своя комбінація ---
                     Column {
                         visible: root.pickMode === "keys"
                         width: parent.width
                         spacing: Style.spacing.lg
-                        Label { text: "Модифікатори:"; color: root.muted; font.pixelSize: Style.font.body }
+                        Label { text: root.tr("keys.modifiers"); color: root.muted; font.pixelSize: Style.font.body }
                         Row {
                             spacing: Style.spacing.md
                             Btn { text: "Ctrl"; primary: keysModel.ctrl; onClicked: keysModel.ctrl = !keysModel.ctrl }
@@ -1222,7 +1315,7 @@ Item {
                         Row {
                             spacing: Style.spacing.lg
                             Btn {
-                                text: keysModel.listening ? "Натисни клавішу на клавіатурі…" : (keysModel.scancode ? "Клавіша: " + keysModel.keyText : "Вибрати клавішу")
+                                text: keysModel.listening ? root.tr("keys.listen") : (keysModel.scancode ? root.tr("keys.key").arg(keysModel.keyText) : root.tr("keys.choose"))
                                 primary: keysModel.listening
                                 onClicked: { keysModel.listening = true; keyGrab.forceActiveFocus() }
                             }
@@ -1241,17 +1334,17 @@ Item {
                                 event.accepted = true
                             }
                         }
-                        Field { id: keysLabel; placeholder: "Підпис (необов'язково)" }
+                        Field { id: keysLabel; placeholder: root.tr("ui.labelOptional") }
                         Row {
                             spacing: Style.spacing.lg
                             Btn {
-                                text: "Зберегти"; primary: true; enabledBtn: keysModel.scancode > 0
+                                text: root.tr("ui.save"); primary: true; enabledBtn: keysModel.scancode > 0
                                 onClicked: {
                                     root.run(["custom", root.pick.layer, root.pick.code, "keys", keysModel.value(), keysLabel.text || keysModel.text()])
                                     keysLabel.text = ""; root.closePick()
                                 }
                             }
-                            Btn { text: "Назад"; onClicked: { root.pickMode = "action"; searchField.focusInput() } }
+                            Btn { text: root.tr("ui.back"); onClicked: { root.pickMode = "action"; searchField.focusInput() } }
                         }
                     }
 
@@ -1260,18 +1353,18 @@ Item {
                         visible: root.pickMode === "command"
                         width: parent.width
                         spacing: Style.spacing.lg
-                        Field { id: cmdField; width: parent.width; placeholder: "Команда, напр.: notify-send Привіт" }
-                        Field { id: cmdLabel; width: parent.width; placeholder: "Підпис (необов'язково)" }
+                        Field { id: cmdField; width: parent.width; placeholder: root.tr("cmd.placeholder") }
+                        Field { id: cmdLabel; width: parent.width; placeholder: root.tr("ui.labelOptional") }
                         Row {
                             spacing: Style.spacing.lg
                             Btn {
-                                text: "Зберегти"; primary: true; enabledBtn: cmdField.text.trim() !== ""
+                                text: root.tr("ui.save"); primary: true; enabledBtn: cmdField.text.trim() !== ""
                                 onClicked: {
                                     root.run(["custom", root.pick.layer, root.pick.code, "command", cmdField.text.trim(), cmdLabel.text || cmdField.text.trim()])
                                     cmdField.text = ""; cmdLabel.text = ""; root.closePick()
                                 }
                             }
-                            Btn { text: "Назад"; onClicked: { root.pickMode = "action"; searchField.focusInput() } }
+                            Btn { text: root.tr("ui.back"); onClicked: { root.pickMode = "action"; searchField.focusInput() } }
                         }
                     }
 
@@ -1282,17 +1375,17 @@ Item {
                         spacing: Style.spacing.lg
                         readonly property var cur: root.pick ? root.bindingOf(root.pick.layer, root.pick.code) : null
                         Btn {
-                            text: "Очистити"
+                            text: root.tr("pick.clear")
                             danger: true
                             enabledBtn: !!pickFooter.cur && pickFooter.cur.id !== "cheatsheet"
                             onClicked: { root.run(["unbind", root.pick.layer, root.pick.code]); root.closePick() }
                         }
-                        Btn { text: "Своя комбінація…"; onClicked: { keysModel.reset(); root.pickMode = "keys" } }
-                        Btn { text: "Своя команда…"; onClicked: { root.pickMode = "command"; cmdField.focusInput() } }
-                        Btn { text: "Скасувати"; onClicked: root.closePick() }
+                        Btn { text: root.tr("pick.customKeys"); onClicked: { keysModel.reset(); root.pickMode = "keys" } }
+                        Btn { text: root.tr("pick.customCommand"); onClicked: { root.pickMode = "command"; cmdField.focusInput() } }
+                        Btn { text: root.tr("ui.cancel"); onClicked: root.closePick() }
                         Label {
                             visible: !!pickFooter.cur && pickFooter.cur.id === "cheatsheet"
-                            text: "Шпаргалку не можна прибрати — вибери її на іншій кнопці, і вона переїде."
+                            text: root.tr("pick.cheatsheetLocked")
                             color: root.muted; font.pixelSize: Style.font.body
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -1300,9 +1393,9 @@ Item {
                     Row {
                         visible: root.pickMode === "modifier" && root.confirm === null
                         spacing: Style.spacing.lg
-                        Btn { text: "Скасувати"; onClicked: root.closePick() }
+                        Btn { text: root.tr("ui.cancel"); onClicked: root.closePick() }
                         Label {
-                            text: "Стрілки — ходити, Enter — вибрати. Якщо кнопка зайнята, спершу спитаю."
+                            text: root.tr("pick.modifierHelp")
                             color: root.muted; font.pixelSize: Style.font.body
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -1349,7 +1442,7 @@ Item {
                     delegate: Row {
                         spacing: Style.spacing.md
                         Chip { key: modelData.code }
-                        Label { text: modelData.label.replace(/ \(тримай.*\)$/, ""); font.pixelSize: Style.font.subtitle }
+                        Label { text: modelData.label.replace(/ \(.*\)$/, ""); font.pixelSize: Style.font.subtitle }
                     }
                 }
             }
@@ -1369,7 +1462,7 @@ Item {
                         spacing: Style.spacing.md
                         Chip { key: modelData.code; anchors.verticalCenter: parent.verticalCenter }
                         Label {
-                            text: modelData.label.replace(/ \(тримай.*\)$/, "")
+                            text: modelData.label.replace(/ \(.*\)$/, "")
                             font.pixelSize: Style.font.subtitle
                             anchors.verticalCenter: parent.verticalCenter
                         }

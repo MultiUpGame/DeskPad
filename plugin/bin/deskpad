@@ -44,108 +44,107 @@ def ws(cmd): return f"hyprctl dispatch 'hl.dsp.focus({{ workspace = \"{cmd}\" }}
 
 CATALOG = [
     # group, id, icon, label, keys | None, command | None
-    ("Миша", "click_left", "󰍽", "Лівий клік", ["BTN_LEFT"], None),
-    ("Миша", "click_right", "󰍽", "Правий клік", ["BTN_RIGHT"], None),
-    ("Миша", "click_middle", "󰍽", "Середній клік", ["BTN_MIDDLE"], None),
+    ("mouse", "click_left", "󰍽", "Left click", ["BTN_LEFT"], None),
+    ("mouse", "click_right", "󰍽", "Right click", ["BTN_RIGHT"], None),
+    ("mouse", "click_middle", "󰍽", "Middle click", ["BTN_MIDDLE"], None),
 
-    ("Клавіші", "enter", "󰌑", "Enter", ["KEY_ENTER"], None),
-    ("Клавіші", "esc", "󱊷", "Esc", ["KEY_ESC"], None),
-    ("Клавіші", "tab", "󰌒", "Tab", ["KEY_TAB"], None),
-    ("Клавіші", "shift_tab", "󰌥", "Shift+Tab", [S, "KEY_TAB"], None),
-    ("Клавіші", "space", "󱁐", "Пробіл", ["KEY_SPACE"], None),
-    ("Клавіші", "backspace", "󰁮", "Backspace", ["KEY_BACKSPACE"], None),
-    ("Клавіші", "delete", "󰆴", "Delete", ["KEY_DELETE"], None),
-    ("Клавіші", "up", "󰁝", "Стрілка вгору", ["KEY_UP"], None),
-    ("Клавіші", "down", "󰁅", "Стрілка вниз", ["KEY_DOWN"], None),
-    ("Клавіші", "left", "󰁍", "Стрілка вліво", ["KEY_LEFT"], None),
-    ("Клавіші", "right", "󰁔", "Стрілка вправо", ["KEY_RIGHT"], None),
-    ("Клавіші", "home", "󰞓", "Home", ["KEY_HOME"], None),
-    ("Клавіші", "end", "󰞔", "End", ["KEY_END"], None),
-    ("Клавіші", "pgup", "󰞕", "Page Up", ["KEY_PAGEUP"], None),
-    ("Клавіші", "pgdn", "󰞒", "Page Down", ["KEY_PAGEDOWN"], None),
-    ("Клавіші", "copy", "󰆏", "Копіювати", [M, "KEY_C"], None),
-    ("Клавіші", "paste", "󰆒", "Вставити", [M, "KEY_V"], None),
-    ("Клавіші", "cut", "󰆐", "Вирізати", [M, "KEY_X"], None),
-    ("Клавіші", "select_all", "󰒆", "Виділити все", [M, "KEY_A"], None),
-    ("Клавіші", "undo", "󰕌", "Скасувати (Ctrl+Z)", [C, "KEY_Z"], None),
-    ("Клавіші", "redo", "󰑎", "Повторити (Ctrl+Shift+Z)", [C, S, "KEY_Z"], None),
+    ("keys", "enter", "󰌑", "Enter", ["KEY_ENTER"], None),
+    ("keys", "esc", "󱊷", "Esc", ["KEY_ESC"], None),
+    ("keys", "tab", "󰌒", "Tab", ["KEY_TAB"], None),
+    ("keys", "shift_tab", "󰌥", "Shift+Tab", [S, "KEY_TAB"], None),
+    ("keys", "space", "󱁐", "Space", ["KEY_SPACE"], None),
+    ("keys", "backspace", "󰁮", "Backspace", ["KEY_BACKSPACE"], None),
+    ("keys", "delete", "󰆴", "Delete", ["KEY_DELETE"], None),
+    ("keys", "up", "󰁝", "Arrow up", ["KEY_UP"], None),
+    ("keys", "down", "󰁅", "Arrow down", ["KEY_DOWN"], None),
+    ("keys", "left", "󰁍", "Arrow left", ["KEY_LEFT"], None),
+    ("keys", "right", "󰁔", "Arrow right", ["KEY_RIGHT"], None),
+    ("keys", "home", "󰞓", "Home", ["KEY_HOME"], None),
+    ("keys", "end", "󰞔", "End", ["KEY_END"], None),
+    ("keys", "pgup", "󰞕", "Page Up", ["KEY_PAGEUP"], None),
+    ("keys", "pgdn", "󰞒", "Page Down", ["KEY_PAGEDOWN"], None),
+    ("keys", "copy", "󰆏", "Copy", [M, "KEY_C"], None),
+    ("keys", "paste", "󰆒", "Paste", [M, "KEY_V"], None),
+    ("keys", "cut", "󰆐", "Cut", [M, "KEY_X"], None),
+    ("keys", "select_all", "󰒆", "Select all", [M, "KEY_A"], None),
+    ("keys", "undo", "󰕌", "Undo (Ctrl+Z)", [C, "KEY_Z"], None),
+    ("keys", "redo", "󰑎", "Redo (Ctrl+Shift+Z)", [C, S, "KEY_Z"], None),
 
-    ("Вікна", "close", "󰅖", "Закрити вікно", [M, "KEY_W"], None),
-    ("Вікна", "fullscreen", "󰊓", "На весь екран", [M, "KEY_F"], None),
-    ("Вікна", "float", "󰖲", "Плаваюче / плитка", [M, "KEY_T"], None),
-    ("Вікна", "move_drag", "󰆾", "Перемістити (тримай і веди стіком)", [M, "BTN_LEFT"], None),
-    ("Вікна", "resize_drag", "󰩨", "Змінити розмір (тримай і веди стіком)", [M, "BTN_RIGHT"], None),
-    ("Вікна", "next_window", "󰒭", "Наступне вікно", [A, "KEY_TAB"], None),
-    ("Вікна", "prev_window", "󰒮", "Попереднє вікно", [S, A, "KEY_TAB"], None),
-    ("Вікна", "focus_up", "󰁝", "Фокус вище", [M, "KEY_UP"], None),
-    ("Вікна", "focus_down", "󰁅", "Фокус нижче", [M, "KEY_DOWN"], None),
-    ("Вікна", "focus_left", "󰁍", "Фокус ліворуч", [M, "KEY_LEFT"], None),
-    ("Вікна", "focus_right", "󰁔", "Фокус праворуч", [M, "KEY_RIGHT"], None),
-    ("Вікна", "swap_left", "󰁍", "Поміняти з лівим", [M, S, "KEY_LEFT"], None),
-    ("Вікна", "swap_right", "󰁔", "Поміняти з правим", [M, S, "KEY_RIGHT"], None),
-    ("Вікна", "swap_up", "󰁝", "Поміняти з верхнім", [M, S, "KEY_UP"], None),
-    ("Вікна", "swap_down", "󰁅", "Поміняти з нижнім", [M, S, "KEY_DOWN"], None),
-    ("Вікна", "minimize", "󰖰", "Згорнути в док", [M, "KEY_M"], None),
-    ("Вікна", "pop_out", "󰐃", "Винести поверх (float + pin)", [M, "KEY_O"], None),
-    ("Вікна", "split", "󰯌", "Змінити поділ", [M, "KEY_J"], None),
+    ("windows", "close", "󰅖", "Close window", [M, "KEY_W"], None),
+    ("windows", "fullscreen", "󰊓", "Fullscreen", [M, "KEY_F"], None),
+    ("windows", "float", "󰖲", "Floating / tiled", [M, "KEY_T"], None),
+    ("windows", "move_drag", "󰆾", "Move (hold and steer with the stick)", [M, "BTN_LEFT"], None),
+    ("windows", "resize_drag", "󰩨", "Resize (hold and steer with the stick)", [M, "BTN_RIGHT"], None),
+    ("windows", "next_window", "󰒭", "Next window", [A, "KEY_TAB"], None),
+    ("windows", "prev_window", "󰒮", "Previous window", [S, A, "KEY_TAB"], None),
+    ("windows", "focus_up", "󰁝", "Focus up", [M, "KEY_UP"], None),
+    ("windows", "focus_down", "󰁅", "Focus down", [M, "KEY_DOWN"], None),
+    ("windows", "focus_left", "󰁍", "Focus left", [M, "KEY_LEFT"], None),
+    ("windows", "focus_right", "󰁔", "Focus right", [M, "KEY_RIGHT"], None),
+    ("windows", "swap_left", "󰁍", "Swap left", [M, S, "KEY_LEFT"], None),
+    ("windows", "swap_right", "󰁔", "Swap right", [M, S, "KEY_RIGHT"], None),
+    ("windows", "swap_up", "󰁝", "Swap up", [M, S, "KEY_UP"], None),
+    ("windows", "swap_down", "󰁅", "Swap down", [M, S, "KEY_DOWN"], None),
+    ("windows", "minimize", "󰖰", "Minimize to dock", [M, "KEY_M"], None),
+    ("windows", "pop_out", "󰐃", "Pop out (float + pin)", [M, "KEY_O"], None),
+    ("windows", "split", "󰯌", "Toggle split", [M, "KEY_J"], None),
 
-    ("Групи вікон", "group_toggle", "󰓩", "Групувати / розгрупувати", [M, "KEY_G"], None),
-    ("Групи вікон", "group_out", "󰓪", "Вийти з групи", [A, M, "KEY_G"], None),
-    ("Групи вікон", "group_next", "󰒭", "Наступне в групі", [A, M, "KEY_TAB"], None),
-    ("Групи вікон", "group_prev", "󰒮", "Попереднє в групі", [S, A, M, "KEY_TAB"], None),
+    ("groups", "group_toggle", "󰓩", "Group / ungroup", [M, "KEY_G"], None),
+    ("groups", "group_out", "󰓪", "Leave group", [A, M, "KEY_G"], None),
+    ("groups", "group_next", "󰒭", "Next in group", [A, M, "KEY_TAB"], None),
+    ("groups", "group_prev", "󰒮", "Previous in group", [S, A, M, "KEY_TAB"], None),
 
-    ("Робочі столи", "ws_next", "󰒭", "Наступний робочий стіл", None, ws("r+1")),
-    ("Робочі столи", "ws_prev", "󰒮", "Попередній робочий стіл", None, ws("r-1")),
-    ("Робочі столи", "ws_former", "󰕌", "Минулий робочий стіл", [C, M, "KEY_TAB"], None),
-    ("Робочі столи", "scratchpad", "󰘓", "Схований стіл (Win+S)", [M, "KEY_S"], None),
+    ("workspaces", "ws_next", "󰒭", "Next workspace", None, ws("r+1")),
+    ("workspaces", "ws_prev", "󰒮", "Previous workspace", None, ws("r-1")),
+    ("workspaces", "ws_former", "󰕌", "Last workspace", [C, M, "KEY_TAB"], None),
+    ("workspaces", "scratchpad", "󰘓", "Scratchpad (Super+S)", [M, "KEY_S"], None),
 ] + [
-    ("Робочі столи", f"ws_{n}", "󰍹", f"Робочий стіл {n}", [M, f"KEY_{n % 10}"], None) for n in range(1, 11)
+    ("workspaces", f"ws_{n}", "󰍹", f"Workspace {n}", [M, f"KEY_{n % 10}"], None) for n in range(1, 11)
 ] + [
-    ("Запуск", "omarchy_menu", "󰀻", "Меню Omarchy", [M, "KEY_SPACE"], None),
-    ("Запуск", "apps", "", "Програми (запуск)", [M, A, "KEY_SPACE"], None),
-    ("Запуск", "terminal", "", "Термінал", [M, "KEY_ENTER"], None),
-    ("Запуск", "browser", "󰖟", "Браузер", [S, M, "KEY_B"], None),
-    ("Запуск", "files", "󰉋", "Файли", [S, M, "KEY_F"], None),
-    ("Запуск", "herdr", "󰆍", "Herdr", [C, M, "KEY_ENTER"], None),
-    ("Запуск", "editor", "󰷈", "Редактор тексту", [S, M, "KEY_N"], None),
-    ("Запуск", "music", "󰝚", "Музика", [S, M, "KEY_M"], None),
-    ("Запуск", "keybindings", "󰌌", "Гарячі клавіші Omarchy", [M, "KEY_K"], None),
+    ("launch", "omarchy_menu", "󰀻", "Omarchy menu", [M, "KEY_SPACE"], None),
+    ("launch", "apps", "", "App launcher", [M, A, "KEY_SPACE"], None),
+    ("launch", "terminal", "", "Terminal", [M, "KEY_ENTER"], None),
+    ("launch", "browser", "󰖟", "Browser", [S, M, "KEY_B"], None),
+    ("launch", "files", "󰉋", "Files", [S, M, "KEY_F"], None),
+    ("launch", "herdr", "󰆍", "Herdr", [C, M, "KEY_ENTER"], None),
+    ("launch", "editor", "󰷈", "Text editor", [S, M, "KEY_N"], None),
+    ("launch", "music", "󰝚", "Music", [S, M, "KEY_M"], None),
+    ("launch", "keybindings", "󰌌", "Omarchy keybindings", [M, "KEY_K"], None),
 
-    ("Система", "vol_up", "󰝝", "Гучність голосніше", ["KEY_VOLUMEUP"], None),
-    ("Система", "vol_down", "󰝞", "Гучність тихіше", ["KEY_VOLUMEDOWN"], None),
-    ("Система", "mute", "󰝟", "Без звуку", ["KEY_MUTE"], None),
-    ("Система", "play_pause", "󰐎", "Музика: пауза / грати", ["KEY_PLAYPAUSE"], None),
-    ("Система", "next_track", "󰒭", "Музика: наступна", ["KEY_NEXTSONG"], None),
-    ("Система", "prev_track", "󰒮", "Музика: попередня", ["KEY_PREVIOUSSONG"], None),
-    ("Система", "screenshot", "󰹑", "Скріншот", ["KEY_SYSRQ"], None),
-    ("Система", "record", "󰑋", "Запис екрана", [A, "KEY_SYSRQ"], None),
-    ("Система", "capture_menu", "󰄀", "Меню захоплення", [C, M, "KEY_C"], None),
-    ("Система", "notifications", "󰂚", "Сповіщення", [M, "KEY_COMMA"], None),
-    ("Система", "notif_clear", "󰎟", "Прибрати всі сповіщення", [S, M, "KEY_COMMA"], None),
-    ("Система", "lock", "󰌾", "Заблокувати", [C, M, "KEY_L"], None),
-    ("Система", "system_menu", "󰐥", "Меню живлення", [M, "KEY_ESC"], None),
+    ("system", "vol_up", "󰝝", "Volume up", ["KEY_VOLUMEUP"], None),
+    ("system", "vol_down", "󰝞", "Volume down", ["KEY_VOLUMEDOWN"], None),
+    ("system", "mute", "󰝟", "Mute", ["KEY_MUTE"], None),
+    ("system", "play_pause", "󰐎", "Music: play / pause", ["KEY_PLAYPAUSE"], None),
+    ("system", "next_track", "󰒭", "Music: next", ["KEY_NEXTSONG"], None),
+    ("system", "prev_track", "󰒮", "Music: previous", ["KEY_PREVIOUSSONG"], None),
+    ("system", "screenshot", "󰹑", "Screenshot", ["KEY_SYSRQ"], None),
+    ("system", "record", "󰑋", "Screen recording", [A, "KEY_SYSRQ"], None),
+    ("system", "capture_menu", "󰄀", "Capture menu", [C, M, "KEY_C"], None),
+    ("system", "notifications", "󰂚", "Notifications", [M, "KEY_COMMA"], None),
+    ("system", "notif_clear", "󰎟", "Clear all notifications", [S, M, "KEY_COMMA"], None),
+    ("system", "lock", "󰌾", "Lock screen", [C, M, "KEY_L"], None),
+    ("system", "system_menu", "󰐥", "Power menu", [M, "KEY_ESC"], None),
 
-    ("Навігація", "back", "󰁍", "Назад", [A, "KEY_LEFT"], None),
-    ("Навігація", "forward", "󰁔", "Вперед", [A, "KEY_RIGHT"], None),
-    ("Вкладки", "tab_next", "󰖯", "Наступна вкладка", [C, "KEY_TAB"], None),
-    ("Вкладки", "tab_prev", "󰖯", "Попередня вкладка", [C, S, "KEY_TAB"], None),
-    ("Вкладки", "tab_new", "󰐕", "Нова вкладка", [C, "KEY_T"], None),
-    ("Вкладки", "tab_close", "󰅖", "Закрити вкладку", [C, "KEY_W"], None),
-    ("Навігація", "reload", "󰑐", "Оновити", ["KEY_F5"], None),
-    ("Навігація", "zoom_in", "󰛭", "Збільшити", [C, "KEY_EQUAL"], None),
-    ("Навігація", "zoom_out", "󰛬", "Зменшити", [C, "KEY_MINUS"], None),
-    ("Навігація", "zoom_reset", "󰍉", "Масштаб 100%", [C, "KEY_0"], None),
+    ("navigation", "back", "󰁍", "Back", [A, "KEY_LEFT"], None),
+    ("navigation", "forward", "󰁔", "Forward", [A, "KEY_RIGHT"], None),
+    ("tabs", "tab_next", "󰖯", "Next tab", [C, "KEY_TAB"], None),
+    ("tabs", "tab_prev", "󰖯", "Previous tab", [C, S, "KEY_TAB"], None),
+    ("tabs", "tab_new", "󰐕", "New tab", [C, "KEY_T"], None),
+    ("tabs", "tab_close", "󰅖", "Close tab", [C, "KEY_W"], None),
+    ("navigation", "reload", "󰑐", "Reload", ["KEY_F5"], None),
+    ("navigation", "zoom_in", "󰛭", "Zoom in", [C, "KEY_EQUAL"], None),
+    ("navigation", "zoom_out", "󰛬", "Zoom out", [C, "KEY_MINUS"], None),
+    ("navigation", "zoom_reset", "󰍉", "Zoom 100%", [C, "KEY_0"], None),
 
-    ("Мова і текст", "dictation_hold", "󰍬", "Диктовка (тримай і говори)", ["KEY_RIGHTALT"], None),
-    ("Мова і текст", "dictation_toggle", "󰍬", "Диктовка вкл/викл", [A, "KEY_SPACE"], None),
-    ("Мова і текст", "switch_layout", "󰌌", "Змінити мову", [M, "KEY_I"], None),
-    ("Мова і текст", "emoji", "󰞅", "Емодзі", [C, M, "KEY_E"], None),
+    ("text", "dictation_hold", "󰍬", "Dictation (hold and speak)", ["KEY_RIGHTALT"], None),
+    ("text", "dictation_toggle", "󰍬", "Dictation on/off", [A, "KEY_SPACE"], None),
+    ("text", "switch_layout", "󰌌", "Switch keyboard layout", [M, "KEY_I"], None),
+    ("text", "emoji", "󰞅", "Emoji", [C, M, "KEY_E"], None),
 
-    ("DeskPad", "cheatsheet", "󰋖", "Шпаргалка DeskPad", None, "gamepad-help"),
+    ("deskpad", "cheatsheet", "󰋖", "DeskPad cheatsheet", None, "gamepad-help"),
 ]
 ACTIONS = {a[1]: {"group": a[0], "id": a[1], "icon": a[2], "label": a[3], "keys": a[4], "command": a[5]} for a in CATALOG}
-GROUP_ORDER = ["Миша", "Клавіші", "Вікна", "Групи вікон", "Робочі столи", "Вкладки", "Навігація",
-               "Запуск", "Система", "Мова і текст", "DeskPad"]
+GROUP_ORDER = ["mouse", "keys", "windows", "groups", "workspaces", "tabs", "navigation", "launch", "system", "text", "deskpad"]
 GROUPS = GROUP_ORDER + [g for g in dict.fromkeys(a[0] for a in CATALOG) if g not in GROUP_ORDER]
 
 DEFAULT = {
@@ -168,7 +167,7 @@ DEFAULT = {
     },
     "custom": {},   # "layer:BUTTON" -> {"keys": [...]} | {"command": "..."}, + "label", "icon"
     "settings": {"RSTICK_SENSITIVITY": "16", "LSTICK_SENSITIVITY": "8", "RSTICK_DEADZONE": "15", "LSTICK_DEADZONE": "12"},
-    "prefs": {"hint": True},
+    "prefs": {"hint": True, "lang": ""},   # lang "" = follow Omarchy (Setup > Language)
 }
 
 # ---------------------------------------------------------------- state
@@ -219,7 +218,7 @@ def import_toml():
             if aid:
                 binds[layer][btn] = aid
             else:
-                icon, label = labels.get(key, ("󰘳", "Своя дія"))
+                icon, label = labels.get(key, ("󰘳", "Custom action"))
                 entry = {"keys": list(val)} if section == "remap" else {"command": val[0]}
                 st["custom"][f"{layer}:{btn}"] = entry | {"icon": icon, "label": label}
                 binds[layer][btn] = "custom"
@@ -238,7 +237,7 @@ def action_of(st, layer, btn):
     if aid == "custom":
         c = st["custom"].get(f"{layer}:{btn}")
         if not c: return None
-        return {"id": "custom", "group": "Своє", "icon": c.get("icon", "󰘳"), "label": c.get("label", "Своя дія"),
+        return {"id": "custom", "group": "custom", "icon": c.get("icon", "󰘳"), "label": c.get("label", "Custom action"),
                 "keys": c.get("keys"), "command": c.get("command")}
     return ACTIONS.get(aid)
 
@@ -249,7 +248,7 @@ def q(s):
 def render(st):
     mods = st["layers"]
     remap, cmds = [], []
-    titles = {"base": "Звичайні кнопки", "lt": f"Шар LT (тримай {mods['lt']})", "xbox": f"Шар Xbox (тримай {mods['xbox']})"}
+    titles = {"base": "Plain buttons", "lt": f"LT layer (hold {mods['lt']})", "xbox": f"Xbox layer (hold {mods['xbox']})"}
     for layer in LAYERS:
         r, c = [], []
         for btn in BUTTON_CODES:
@@ -263,16 +262,16 @@ def render(st):
                 c.append(f"{key} = [{q(a['command'])}]  #@ {a['icon']} | {label}")
         if r: remap += [f"# --- {titles[layer]} ---"] + r
         if c: cmds += [f"# --- {titles[layer]} ---"] + c
-    roles = {"cursor": "курсор", "scroll": "прокрутка", "off": "вимкнено"}
+    roles = {"cursor": "cursor", "scroll": "scroll", "off": "off"}
     sticks = st["sticks"]
     out = [
-        "# DeskPad: геймпад → керування ПК (makima).",
-        "# Цей файл генерує DeskPad — змінюй кнопки в DeskPad (кнопка View → ✎ Редагувати).",
-        "# Підписи для шпаргалки:  #@ іконка | Що робить",
+        "# DeskPad: gamepad → desktop control (makima).",
+        "# Generated by DeskPad — change buttons in DeskPad (View button → ✎ Edit).",
+        "# Cheatsheet labels:  #@ icon | What it does",
         "", "[remap]", *remap, "", "[commands]", *cmds, "", "[settings]",
-        "# Стіками керує deskpad-watch (плавний курсор), тому makima їх не чіпає.",
-        f'RSTICK = "disabled"  #@ 󰆽 | Правий стік — {roles[sticks["RSTICK"]]}',
-        f'LSTICK = "disabled"  #@ 󰡏 | Лівий стік — {roles[sticks["LSTICK"]]}' + (" (з LT — курсор)" if sticks["LSTICK"] != "cursor" else ""),
+        "# Sticks are handled by deskpad-watch (smooth cursor), so makima leaves them alone.",
+        f'RSTICK = "disabled"  #@ 󰆽 | Right stick — {roles[sticks["RSTICK"]]}',
+        f'LSTICK = "disabled"  #@ 󰡏 | Left stick — {roles[sticks["LSTICK"]]}' + (" (with LT — cursor)" if sticks["LSTICK"] != "cursor" else ""),
     ]
     out += [f"{k} = {q(str(v))}" for k, v in st["settings"].items()]
     out += [f'CUSTOM_MODIFIERS = {q(mods["xbox"] + "-" + mods["lt"])}', '16_BIT_AXIS = "true"', 'GRAB_DEVICE = "false"', ""]
@@ -314,20 +313,21 @@ def save(st):
         if os.path.exists(f"{BACKUP_DIR}/{stamp}.json"):
             shutil.copy2(f"{BACKUP_DIR}/{stamp}.json", PREFS_FILE)
         restart_makima()
-        fail("makima не запустилась із новими кнопками — повернув як було")
+        fail("makima_failed", "makima did not start with the new buttons — restored the previous ones")
 
-def fail(msg):
-    print(json.dumps({"ok": False, "error": msg}, ensure_ascii=False)); sys.exit(1)
+def fail(code, msg=None):
+    """code is the i18n key (err.<code>) the plugin translates; msg is the English fallback"""
+    print(json.dumps({"ok": False, "code": code, "error": msg or code}, ensure_ascii=False)); sys.exit(1)
 
 def ok():
     print(json.dumps({"ok": True}))
 
 # ---------------------------------------------------------------- commands
 def check_layer_button(st, layer, btn):
-    if layer not in LAYERS: fail(f"невідомий шар {layer}")
-    if btn not in BUTTON_CODES: fail(f"невідома кнопка {btn}")
-    if layer == "base" and btn in st["layers"].values(): fail("ця кнопка — модифікатор шару")
-    if layer != "base" and btn == st["layers"][layer]: fail("це сама кнопка шару")
+    if layer not in LAYERS: fail("bad_layer_name", f"unknown layer {layer}")
+    if btn not in BUTTON_CODES: fail("bad_button", f"unknown button {btn}")
+    if layer == "base" and btn in st["layers"].values(): fail("is_modifier", "this button opens a layer")
+    if layer != "base" and btn == st["layers"][layer]: fail("is_own_modifier", "this is the layer's own button")
 
 def remove_action_everywhere(st, aid, keep=None):
     for layer in LAYERS:
@@ -337,12 +337,12 @@ def remove_action_everywhere(st, aid, keep=None):
 
 def guard_cheatsheet(st, layer, btn):
     if st["bindings"][layer].get(btn) == "cheatsheet":
-        fail("шпаргалку не можна прибрати — перенеси її на іншу кнопку")
+        fail("cheatsheet_locked", "the cheatsheet can't be removed — move it to another button")
 
 def cmd_bind(layer, btn, aid, mode=""):
     st = load_state(); check_layer_button(st, layer, btn)
-    if aid not in ACTIONS: fail(f"невідома дія {aid}")
-    if aid == "cheatsheet" and layer != "base": fail("шпаргалка може бути тільки на звичайній кнопці")
+    if aid not in ACTIONS: fail("bad_action", f"unknown action {aid}")
+    if aid == "cheatsheet" and layer != "base": fail("cheatsheet_base", "the cheatsheet can only be on a plain button")
     if aid != "cheatsheet": guard_cheatsheet(st, layer, btn)
     if aid == "cheatsheet" or mode == "move":
         remove_action_everywhere(st, aid, keep=(layer, btn))
@@ -352,17 +352,17 @@ def cmd_bind(layer, btn, aid, mode=""):
 
 def cmd_custom(layer, btn, kind, value, label):
     st = load_state(); check_layer_button(st, layer, btn); guard_cheatsheet(st, layer, btn)
-    label = (label or "Своя дія").strip().replace("\n", " ")[:60] or "Своя дія"
+    label = (label or "Custom action").strip().replace("\n", " ")[:60] or "Custom action"
     if kind == "keys":
         keys = [k for k in value.split("+") if k]
-        if not keys or any(not re.fullmatch(r"(KEY|BTN)_[A-Z0-9_]+", k) for k in keys): fail("незрозуміла комбінація")
+        if not keys or any(not re.fullmatch(r"(KEY|BTN)_[A-Z0-9_]+", k) for k in keys): fail("bad_keys", "unknown key combo")
         entry = {"keys": keys, "icon": "󰌌", "label": label}
     elif kind == "command":
         value = value.strip()
-        if not value or "\n" in value or len(value) > 300: fail("команда має бути одним рядком")
+        if not value or "\n" in value or len(value) > 300: fail("bad_command", "the command must be one line")
         entry = {"command": value, "icon": "󰆍", "label": label}
     else:
-        fail("невідомий тип")
+        fail("bad_kind", "unknown type")
     st["custom"][f"{layer}:{btn}"] = entry
     st["bindings"][layer][btn] = "custom"
     save(st); ok()
@@ -374,34 +374,39 @@ def cmd_unbind(layer, btn):
 
 def cmd_modifier(layer, btn):
     st = load_state()
-    if layer not in ("lt", "xbox"): fail("модифікатор буває тільки в шарів LT і Xbox")
-    if btn not in BUTTON_CODES: fail(f"невідома кнопка {btn}")
+    if layer not in ("lt", "xbox"): fail("bad_layer", "only the LT and Xbox layers have a layer button")
+    if btn not in BUTTON_CODES: fail("bad_button", f"unknown button {btn}")
     other = "xbox" if layer == "lt" else "lt"
-    if btn == st["layers"][other]: fail("ця кнопка вже модифікатор іншого шару")
-    if st["bindings"]["base"].get(btn) == "cheatsheet": fail("на цій кнопці шпаргалка — спершу перенеси її")
+    if btn == st["layers"][other]: fail("other_modifier", "this button already opens the other layer")
+    if st["bindings"]["base"].get(btn) == "cheatsheet": fail("cheatsheet_here", "the cheatsheet is on this button — move it first")
     if btn == st["layers"][layer]: ok(); return
-    st["bindings"]["base"].pop(btn, None); st["custom"].pop(f"base:{btn}", None)   # її власна дія зникає
-    st["bindings"][layer].pop(btn, None); st["custom"].pop(f"{layer}:{btn}", None)  # не може бути у своєму шарі
-    st["layers"][layer] = btn                                                        # стара кнопка шару стає вільною
+    st["bindings"]["base"].pop(btn, None); st["custom"].pop(f"base:{btn}", None)   # its own action goes away
+    st["bindings"][layer].pop(btn, None); st["custom"].pop(f"{layer}:{btn}", None)  # cannot be inside its own layer
+    st["layers"][layer] = btn                                                        # the old layer button becomes free
     save(st); ok()
 
 def cmd_stick(stick, role):
     st = load_state()
-    if stick not in ("LSTICK", "RSTICK") or role not in ("cursor", "scroll", "off"): fail("невідомий стік або роль")
+    if stick not in ("LSTICK", "RSTICK") or role not in ("cursor", "scroll", "off"): fail("bad_stick", "unknown stick or role")
     st["sticks"][stick] = role
     save(st); ok()
 
 def cmd_set(key, value):
     limits = {"LSTICK_SENSITIVITY": (1, 64), "RSTICK_SENSITIVITY": (1, 64), "LSTICK_DEADZONE": (0, 128), "RSTICK_DEADZONE": (0, 128)}
-    if key not in limits: fail(f"невідомий параметр {key}")
+    if key not in limits: fail("bad_setting", f"unknown setting {key}")
     lo, hi = limits[key]
     st = load_state(); st["settings"][key] = str(max(lo, min(hi, int(float(value)))))
     save(st); ok()
 
 def cmd_pref(name, value):
     st = load_state()
-    if name not in DEFAULT["prefs"]: fail(f"невідомий параметр {name}")
-    st["prefs"][name] = value.lower() in ("1", "true", "yes", "on")
+    if name not in DEFAULT["prefs"]: fail("bad_setting", f"unknown setting {name}")
+    if name == "lang":
+        value = "" if value in ("", "system") else value
+        if value and not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2})?", value): fail("bad_setting", f"bad language {value}")
+        st["prefs"][name] = value
+    else:
+        st["prefs"][name] = value.lower() in ("1", "true", "yes", "on")
     write_state(st); ok()
 
 def cmd_reset():

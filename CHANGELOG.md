@@ -2,6 +2,13 @@
 
 Versions follow semver. 0.x are pre-releases; 1.0.0 is the first public release.
 
+
+## 0.5.0
+- English interface by default; translations for all 50 Omarchy languages (`plugin/i18n/`).
+- Language button in the header: follow Omarchy's language or pick your own.
+- Fix: the card stayed wide after leaving edit mode.
+- Fix: Esc in the language picker closed the whole window.
+- New English screenshots and hero images (`media/`).
 ## 0.4.1 — 2026-12-12
 
 - Callout lines from every row to its button on the pad drawing (highlighted on hover); rows ordered top-to-bottom like the pad so lines don't cross.

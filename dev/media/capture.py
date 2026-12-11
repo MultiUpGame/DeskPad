@@ -30,7 +30,10 @@ def goto(x, y):
         if abs(dx) < 2 and abs(dy) < 2: return
         ui.write(e.EV_REL, e.REL_X, int(dx)); ui.write(e.EV_REL, e.REL_Y, int(dy)); ui.syn(); time.sleep(0.08)
 def click(x, y, wait=0.8):
+    if not is_open(): sys.exit("DeskPad is not on screen — stopping, no clicks sent")
     goto(x, y); time.sleep(0.15)
+    for dx in (2, -2):   # рух над кнопкою, щоб вона точно «побачила» курсор (hover) перед кліком
+        ui.write(e.EV_REL, e.REL_X, dx); ui.syn(); time.sleep(0.12)
     ui.write(e.EV_KEY, e.BTN_LEFT, 1); ui.syn(); time.sleep(0.05)
     ui.write(e.EV_KEY, e.BTN_LEFT, 0); ui.syn(); time.sleep(wait)
 def key(k, wait=0.3):
@@ -73,12 +76,42 @@ def save(im, box, name):
 
 def toggle(): subprocess.run(["omarchy-shell", "deskpad", "toggle"])
 
+# скріни завжди англійською; мову користувача повертаємо в кінці
+HELPER = os.path.join(ROOT, "plugin", "bin", "deskpad")
+user_lang = (json.loads(sh(HELPER, "data")).get("prefs") or {}).get("lang") or "system"
+sh(HELPER, "pref", "lang", "en")
+import atexit
+atexit.register(lambda: (sh(HELPER, "pref", "lang", user_lang), subprocess.run(["omarchy-shell", "deskpad", "hint", "none"])))
+time.sleep(2.0)   # DeskPad перечитує налаштування після зміни мови
+
 # 1. звичайний вигляд
-park(); toggle(); time.sleep(1.5)
+def is_open():
+    try: card_box(grab()); return True
+    except StopIteration: return False
+park()
+if is_open(): toggle(); time.sleep(1.0)      # лишився відкритим після минулого запуску
+toggle(); time.sleep(1.5)
+if not is_open(): sys.exit("DeskPad did not open — stopping, no clicks sent")
 im = grab(); box = card_box(im); save(im, box, "deskpad.png")
-# 2. режим редагування (кнопка «Редагувати» — праворуч угорі картки)
-click(box[2] - 110, box[1] + 62, 1.2); park(); time.sleep(0.6)
-im = grab(); ebox = card_box(im); save(im, ebox, "editing.png")
+# 1b. вибір мови (кнопка ліворуч від «Edit»); кожен крок перевіряємо, наосліп не клацаємо
+def step(x, y, what, wait=1.6):
+    before = card_box(grab())
+    # перший клік віртуальної мишки після відкриття / Esc Hyprland лише «будить» вікно —
+    # тому спершу клік у порожній кут картки (там нічого немає, клік нікуди не йде)
+    click(before[0] + 14, before[3] - 14, 0.4)
+    for _ in range(3):   # клік, який нічого не змінив, безпечно повторити
+        click(x, y, wait); park(); time.sleep(0.4)
+        im = grab(); after = card_box(im)
+        print("  ", what, "try", _, before, "->", after, flush=True)
+        if after != before: return im, after
+    sys.exit(what + " did not open — stopping")
+im, lbox = step(box[2] - 137, box[1] + 62, "Language picker")
+save(im, lbox, "language.png")
+key(e.KEY_ESC, 1.0); park(); time.sleep(1.0)
+if card_box(grab()) != box: sys.exit("Language picker did not close — stopping")
+# 2. режим редагування (кнопка «Edit» — праворуч угорі картки; картка стає ширшою)
+im, ebox = step(box[2] - 62, box[1] + 62, "Edit mode")
+save(im, ebox, "editing.png")
 # 3. вибір дії: клік на рядок «Стрілка вгору» (ліва колонка, 7-й рядок)
 click(ebox[0] + 470, ebox[1] + 323, 1.0); key(e.KEY_LEFT); key(e.KEY_DOWN); key(e.KEY_DOWN); key(e.KEY_RIGHT); key(e.KEY_DOWN)
 park(); time.sleep(0.4)
@@ -87,11 +120,13 @@ key(e.KEY_ESC); key(e.KEY_ESC, 0.8)
 
 # 4. підказки внизу екрана
 for mode in ("lt", "xbox"):
-    subprocess.run(["omarchy-shell", "deskpad", "hint", mode]); time.sleep(0.6)
+    subprocess.run(["omarchy-shell", "deskpad", "hint", mode]); time.sleep(1.2)
     im = grab(); W, H = im.size
     # картка підказки внизу по центру: верхня рамка — шукаємо знизу вгору в нижній смузі
-    t = next(y for y in range(H - 1, H - 300, -1) if card_edge_h(im, W // 2, y))
-    box = card_box(im, y_scan=t + 20, x_scan=W // 2, y_min=t - 2)
+    # верхня рамка: пробуємо кілька x, бо над підказкою може бути щось темне, як фон картки
+    t, xs = next((y, x) for x in (W // 2, W // 2 - 240, W // 2 + 240, W // 3, 2 * W // 3)
+                 for y in range(H - 1, H - 300, -1) if card_edge_h(im, x, y))
+    box = card_box(im, y_scan=t + 20, x_scan=xs, y_min=t - 2)
     save(im, box, f"hint-{mode}.png")
     subprocess.run(["omarchy-shell", "deskpad", "hint", "none"]); time.sleep(0.3)
 
