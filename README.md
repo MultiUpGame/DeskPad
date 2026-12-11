@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.svg" width="120" alt="DeskPad logo"></p>
+![DeskPad — drive Omarchy with a gamepad](media/hero.png)
 
 # DeskPad
 
@@ -16,6 +16,11 @@ plus a small watcher service, built on [makima](https://github.com/cyber-sushi/m
   snapping to the axes.
 - **Game mode**: hold **Xbox + View** for 1 second to hand the pad to games;
   the same hold brings desktop control back.
+- **Binding editor** right in the overlay: click any button, pick an action from
+  grouped lists (or record your own key combo / command), change which button
+  opens a layer. Every change is backed up; a broken config rolls back by itself.
+- **50 languages** — every language Omarchy ships. Follows Omarchy's language,
+  or pick your own with the language button.
 - Keeps the gamepad's virtual keyboard on the same layout as your keyboard.
 
 Tested with an Xbox Series S|X controller (xpad driver).
@@ -37,28 +42,36 @@ The cheatsheet (View button). Click a stick to change its role, speed and dead z
 
 ![DeskPad cheatsheet](media/screens/deskpad.png)
 
-Edit mode shows every button; click one to pick an action:
+**Edit** shows every button; click one to pick an action:
 
 ![Edit mode](media/screens/editing.png)
 ![Action picker](media/screens/picker.png)
+
+The language button lists every Omarchy language:
+
+![Language picker](media/screens/language.png)
 
 While you hold LT or Xbox, a hint bar at the bottom shows what each button does:
 
 ![LT hint](media/screens/hint-lt.png)
 ![Xbox hint](media/screens/hint-xbox.png)
 
-
-
 ## Configure
 
-Bindings live in `~/.config/makima/<device name>.toml`. Each binding line ends
-with `#@ <icon> | <label>`; DeskPad reads these labels for the cheatsheet and
-the hint bar. Lines starting with `#@@ KEY icon | label` are shown but bind
-nothing. After editing: `systemctl --user restart makima`.
+Everything is set up from the overlay (View → **Edit**). Under the hood DeskPad
+keeps your layout in `~/.config/deskpad/settings.json` and writes the makima
+config (`~/.config/makima/<device name>.toml`) from it; backups go to
+`~/.config/deskpad/backups/`. **Reset to defaults** in edit mode restores the
+stock layout.
+
+## Translations
+
+UI strings live in `plugin/i18n/<code>.json` (English is `en.json`). Missing
+keys fall back to the base language, then English. Fixes are welcome.
 
 ## Status
 
-Pre-release (0.x). 1.0 will add an in-plugin binding editor — see CHANGELOG.md.
+Pre-release (0.x) — see CHANGELOG.md. 1.0 is the first public release.
 
 ## License
 
