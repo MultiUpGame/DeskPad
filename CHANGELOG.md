@@ -2,6 +2,17 @@
 
 Versions follow semver. 0.x are pre-releases; 1.0.0 is the first public release.
 
+## 0.4.0 — 2026-12-11
+
+- Binding editor inside DeskPad: "✎ Редагувати" shows every button (empty ones too); click a row or the button on the pad drawing to pick an action from grouped catalog with search, record your own key combo, or set a shell command.
+- Layer chips (LT / Xbox) are clickable in edit mode: pick which button opens the layer; busy buttons ask first, the old modifier becomes free.
+- Conflict prompt when an action is already on another button: move it here or keep both. The cheatsheet can only be moved, never removed.
+- Stick role chooser (cursor / scroll / off) next to speed and dead zone.
+- "Скинути до стандартних" with confirmation. Every change keeps a backup (~/.config/deskpad/backups) and rolls back automatically if makima fails to start.
+- Undo / Redo (Ctrl+Z, Ctrl+Shift+Z) added to the "Клавіші" group.
+- Watcher reads layer buttons, cheatsheet button and stick roles from ~/.config/deskpad/settings.json.
+- makima.service: no start-rate limit (many quick edits no longer block it).
+
 ## 0.3.0 — 2026-12-11
 
 - Sticks handled by `deskpad-watch` instead of makima: round dead zone, response

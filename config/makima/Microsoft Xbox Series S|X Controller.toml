@@ -1,63 +1,63 @@
-# DeskPad: геймпад Xbox Series → керування ПК (makima)
-# Формат підпису для шпаргалки:  #@ іконка | Що робить
-# Після змін: systemctl --user restart makima   (або попроси Claude)
+# DeskPad: геймпад → керування ПК (makima).
+# Цей файл генерує DeskPad — змінюй кнопки в DeskPad (кнопка View → ✎ Редагувати).
+# Підписи для шпаргалки:  #@ іконка | Що робить
 
 [remap]
-BTN_SOUTH  = ["BTN_LEFT"]                    #@ 󰍽 | Лівий клік (тримай — перетягування)
-BTN_EAST   = ["BTN_RIGHT"]                   #@ 󰍽 | Правий клік
-BTN_NORTH  = ["KEY_ENTER"]                   #@ 󰌑 | Enter
-BTN_WEST   = ["KEY_ESC"]                     #@ 󱊷 | Esc / назад
-BTN_THUMBL = ["KEY_RIGHTALT"]                #@ 󰍬 | Диктовка (тримай і говори)
-BTN_THUMBR = ["BTN_MIDDLE"]                  #@ 󰍽 | Середній клік
-BTN_DPAD_UP    = ["KEY_UP"]                  #@ 󰁝 | Стрілка вгору
-BTN_DPAD_DOWN  = ["KEY_DOWN"]                #@ 󰁅 | Стрілка вниз
-BTN_DPAD_LEFT  = ["KEY_LEFT"]                #@ 󰁍 | Стрілка вліво
-BTN_DPAD_RIGHT = ["KEY_RIGHT"]               #@ 󰁔 | Стрілка вправо
-BTN_TL = ["KEY_LEFTSHIFT", "KEY_LEFTALT", "KEY_TAB"]    #@ 󰒮 | Попереднє вікно
-BTN_TR = ["KEY_LEFTALT", "KEY_TAB"]                     #@ 󰒭 | Наступне вікно
-ABS_RZ = ["KEY_LEFTMETA", "KEY_LEFTALT", "KEY_SPACE"]   #@  | Програми (запуск)
-BTN_START  = ["KEY_LEFTMETA", "KEY_SPACE"]              #@ 󰀻 | Меню Omarchy
-KEY_RECORD = ["KEY_SYSRQ"]                              #@ 󰹑 | Скріншот
-
-# --- Режим вікна: тримай LT (лівий стік тоді теж рухає курсор) ---
-ABS_Z-BTN_SOUTH = ["KEY_LEFTMETA", "BTN_LEFT"]          #@ 󰆾 | Тримай A і веди стіком — перемістити вікно
-ABS_Z-BTN_EAST  = ["KEY_LEFTMETA", "BTN_RIGHT"]         #@ 󰩨 | Тримай B і веди стіком — змінити розмір
-ABS_Z-BTN_WEST  = ["KEY_LEFTMETA", "KEY_W"]             #@ 󰅖 | Закрити вікно
-ABS_Z-BTN_NORTH = ["KEY_LEFTMETA", "KEY_F"]             #@ 󰊓 | На весь екран
-ABS_Z-BTN_DPAD_UP    = ["KEY_LEFTMETA", "KEY_UP"]       #@ 󰁝 | Фокус вище
-ABS_Z-BTN_DPAD_DOWN  = ["KEY_LEFTMETA", "KEY_DOWN"]     #@ 󰁅 | Фокус нижче
-ABS_Z-BTN_DPAD_LEFT  = ["KEY_LEFTMETA", "KEY_LEFT"]     #@ 󰁍 | Фокус ліворуч
-ABS_Z-BTN_DPAD_RIGHT = ["KEY_LEFTMETA", "KEY_RIGHT"]    #@ 󰁔 | Фокус праворуч
-
-# --- Шар Xbox: тримай кнопку Xbox і натискай іншу ---
-BTN_MODE-BTN_SOUTH  = ["KEY_LEFTMETA", "KEY_ENTER"]     #@  | Термінал
-BTN_MODE-BTN_EAST   = ["KEY_LEFTMETA", "KEY_W"]         #@ 󰅖 | Закрити вікно
-BTN_MODE-BTN_NORTH  = ["KEY_LEFTMETA", "KEY_F"]         #@ 󰊓 | На весь екран
-BTN_MODE-BTN_WEST   = ["KEY_LEFTMETA", "KEY_T"]         #@ 󰖲 | Плаваюче / плитка
-BTN_MODE-ABS_Z  = ["KEY_LEFTCTRL", "KEY_LEFTSHIFT", "KEY_TAB"]  #@ 󰖯 | Попередня вкладка
-BTN_MODE-ABS_RZ = ["KEY_LEFTCTRL", "KEY_TAB"]                   #@ 󰖯 | Наступна вкладка
-BTN_MODE-BTN_DPAD_UP    = ["KEY_VOLUMEUP"]                      #@ 󰝝 | Гучність голосніше
-BTN_MODE-BTN_DPAD_DOWN  = ["KEY_VOLUMEDOWN"]                    #@ 󰝞 | Гучність тихіше
-BTN_MODE-BTN_DPAD_LEFT  = ["KEY_LEFTALT", "KEY_LEFT"]           #@ 󰁍 | Браузер: назад
-BTN_MODE-BTN_DPAD_RIGHT = ["KEY_LEFTALT", "KEY_RIGHT"]          #@ 󰁔 | Браузер: вперед
-BTN_MODE-BTN_THUMBL = ["KEY_LEFTALT", "KEY_SPACE"]      #@ 󰍬 | Диктовка вкл/викл
-BTN_MODE-BTN_START  = ["KEY_LEFTMETA", "KEY_COMMA"]     #@ 󰂚 | Сповіщення
-BTN_MODE-KEY_RECORD = ["KEY_LEFTALT", "KEY_SYSRQ"]      #@ 󰑋 | Запис екрана
+# --- Звичайні кнопки ---
+BTN_SOUTH = ["BTN_LEFT"]  #@ 󰍽 | Лівий клік
+BTN_EAST = ["BTN_RIGHT"]  #@ 󰍽 | Правий клік
+BTN_NORTH = ["KEY_ENTER"]  #@ 󰌑 | Enter
+BTN_WEST = ["KEY_ESC"]  #@ 󱊷 | Esc
+BTN_TL = ["KEY_LEFTSHIFT", "KEY_LEFTALT", "KEY_TAB"]  #@ 󰒮 | Попереднє вікно
+BTN_TR = ["KEY_LEFTALT", "KEY_TAB"]  #@ 󰒭 | Наступне вікно
+ABS_RZ = ["KEY_LEFTMETA", "KEY_LEFTALT", "KEY_SPACE"]  #@  | Програми (запуск)
+BTN_THUMBL = ["KEY_RIGHTALT"]  #@ 󰍬 | Диктовка (тримай і говори)
+BTN_THUMBR = ["BTN_MIDDLE"]  #@ 󰍽 | Середній клік
+BTN_DPAD_UP = ["KEY_UP"]  #@ 󰁝 | Стрілка вгору
+BTN_DPAD_DOWN = ["KEY_DOWN"]  #@ 󰁅 | Стрілка вниз
+BTN_DPAD_LEFT = ["KEY_LEFT"]  #@ 󰁍 | Стрілка вліво
+BTN_DPAD_RIGHT = ["KEY_RIGHT"]  #@ 󰁔 | Стрілка вправо
+BTN_START = ["KEY_LEFTMETA", "KEY_SPACE"]  #@ 󰀻 | Меню Omarchy
+KEY_RECORD = ["KEY_SYSRQ"]  #@ 󰹑 | Скріншот
+# --- Шар LT (тримай ABS_Z) ---
+ABS_Z-BTN_SOUTH = ["KEY_LEFTMETA", "BTN_LEFT"]  #@ 󰆾 | Перемістити (тримай і веди стіком)
+ABS_Z-BTN_EAST = ["KEY_LEFTMETA", "BTN_RIGHT"]  #@ 󰩨 | Змінити розмір (тримай і веди стіком)
+ABS_Z-BTN_NORTH = ["KEY_LEFTMETA", "KEY_F"]  #@ 󰊓 | На весь екран
+ABS_Z-BTN_WEST = ["KEY_LEFTMETA", "KEY_W"]  #@ 󰅖 | Закрити вікно
+ABS_Z-BTN_DPAD_UP = ["KEY_LEFTMETA", "KEY_UP"]  #@ 󰁝 | Фокус вище
+ABS_Z-BTN_DPAD_DOWN = ["KEY_LEFTMETA", "KEY_DOWN"]  #@ 󰁅 | Фокус нижче
+ABS_Z-BTN_DPAD_LEFT = ["KEY_LEFTMETA", "KEY_LEFT"]  #@ 󰁍 | Фокус ліворуч
+ABS_Z-BTN_DPAD_RIGHT = ["KEY_LEFTMETA", "KEY_RIGHT"]  #@ 󰁔 | Фокус праворуч
+# --- Шар Xbox (тримай BTN_MODE) ---
+BTN_MODE-BTN_SOUTH = ["KEY_LEFTMETA", "KEY_ENTER"]  #@  | Термінал
+BTN_MODE-BTN_EAST = ["KEY_LEFTMETA", "KEY_W"]  #@ 󰅖 | Закрити вікно
+BTN_MODE-BTN_NORTH = ["KEY_LEFTMETA", "KEY_F"]  #@ 󰊓 | На весь екран
+BTN_MODE-BTN_WEST = ["KEY_LEFTMETA", "KEY_T"]  #@ 󰖲 | Плаваюче / плитка
+BTN_MODE-ABS_Z = ["KEY_LEFTCTRL", "KEY_LEFTSHIFT", "KEY_TAB"]  #@ 󰖯 | Попередня вкладка
+BTN_MODE-ABS_RZ = ["KEY_LEFTCTRL", "KEY_TAB"]  #@ 󰖯 | Наступна вкладка
+BTN_MODE-BTN_THUMBL = ["KEY_LEFTALT", "KEY_SPACE"]  #@ 󰍬 | Диктовка вкл/викл
+BTN_MODE-BTN_DPAD_UP = ["KEY_VOLUMEUP"]  #@ 󰝝 | Гучність голосніше
+BTN_MODE-BTN_DPAD_DOWN = ["KEY_VOLUMEDOWN"]  #@ 󰝞 | Гучність тихіше
+BTN_MODE-BTN_DPAD_LEFT = ["KEY_LEFTALT", "KEY_LEFT"]  #@ 󰁍 | Назад
+BTN_MODE-BTN_DPAD_RIGHT = ["KEY_LEFTALT", "KEY_RIGHT"]  #@ 󰁔 | Вперед
+BTN_MODE-BTN_START = ["KEY_LEFTMETA", "KEY_COMMA"]  #@ 󰂚 | Сповіщення
+BTN_MODE-KEY_RECORD = ["KEY_LEFTALT", "KEY_SYSRQ"]  #@ 󰑋 | Запис екрана
 
 [commands]
-#@@ BTN_MODE-BTN_SELECT 󰊴 | Ігровий режим (тримай 1 с)
+# --- Звичайні кнопки ---
+BTN_SELECT = ["gamepad-help"]  #@ 󰋖 | Шпаргалка DeskPad
+# --- Шар Xbox (тримай BTN_MODE) ---
 BTN_MODE-BTN_TL = ["hyprctl dispatch 'hl.dsp.focus({ workspace = \"r-1\" })'"]  #@ 󰒮 | Попередній робочий стіл
 BTN_MODE-BTN_TR = ["hyprctl dispatch 'hl.dsp.focus({ workspace = \"r+1\" })'"]  #@ 󰒭 | Наступний робочий стіл
-BTN_SELECT = ["gamepad-help"]                           #@ 󰋖 | Ця шпаргалка
 
 [settings]
-RSTICK = "disabled"            #@ 󰆽 | Правий стік — курсор
-LSTICK = "disabled"            #@ 󰡏 | Лівий стік — прокрутка (з LT — курсор)
-RSTICK_SENSITIVITY = "21"
+# Стіками керує deskpad-watch (плавний курсор), тому makima їх не чіпає.
+RSTICK = "disabled"  #@ 󰆽 | Правий стік — курсор
+LSTICK = "disabled"  #@ 󰡏 | Лівий стік — прокрутка (з LT — курсор)
+RSTICK_SENSITIVITY = "16"
 LSTICK_SENSITIVITY = "8"
 RSTICK_DEADZONE = "15"
 LSTICK_DEADZONE = "12"
-INVERT_SCROLL_AXIS = "true"
 CUSTOM_MODIFIERS = "BTN_MODE-ABS_Z"
 16_BIT_AXIS = "true"
 GRAB_DEVICE = "false"

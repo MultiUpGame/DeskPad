@@ -1,85 +1,440 @@
 #!/usr/bin/env python3
-"""DeskPad helper.
-  deskpad data              -> JSON: bindings (from #@ labels), stick settings, theme palette
-  deskpad set KEY VALUE     -> change a [settings] value (stick speed / deadzone), restart makima
-  deskpad pref NAME VALUE   -> DeskPad own preference (hint: true/false) in ~/.config/deskpad/settings.json
+"""DeskPad helper: reads and writes the makima config for the DeskPad plugin.
+
+  deskpad data                       JSON for the plugin: buttons, layers, bindings, catalog, settings, theme
+  deskpad bind LAYER BUTTON ACTION [move]
+                                     put ACTION on BUTTON in LAYER (base|lt|xbox); "move" removes it elsewhere
+  deskpad custom LAYER BUTTON KIND VALUE LABEL
+                                     KIND = keys ("KEY_LEFTCTRL+KEY_K") or command (shell command)
+  deskpad unbind LAYER BUTTON
+  deskpad modifier LAYER BUTTON      make BUTTON the modifier of LAYER (lt|xbox); its own action is dropped
+  deskpad stick STICK ROLE           STICK = LSTICK|RSTICK, ROLE = cursor|scroll|off
+  deskpad set KEY VALUE              stick speed / dead zone
+  deskpad pref NAME VALUE            DeskPad preference (hint: true|false)
+  deskpad reset                      default layout
+
+DeskPad keeps its own model in ~/.config/deskpad/settings.json and regenerates
+the makima config from it, so the file always stays valid. Every write keeps a
+backup and restarts makima; if makima does not come back, the backup is
+restored and the command fails.
 """
-import glob, json, os, re, subprocess, sys, tomllib
+import copy, glob, json, os, re, shutil, subprocess, sys, time, tomllib
 
 HOME = os.path.expanduser("~")
 CONF_DIR = os.environ.get("MAKIMA_CONFIG", f"{HOME}/.config/makima")
-PREFS_FILE = f"{HOME}/.config/deskpad/settings.json"
-PREF_DEFAULTS = {"hint": True}
+DEVICE = "Microsoft Xbox Series S|X Controller"
+STATE_DIR = f"{HOME}/.config/deskpad"
+PREFS_FILE = f"{STATE_DIR}/settings.json"
+BACKUP_DIR = f"{STATE_DIR}/backups"
 
-def prefs():
+# ---------------------------------------------------------------- buttons
+BUTTONS = [  # (code, short name) in display order
+    ("BTN_SOUTH", "A"), ("BTN_EAST", "B"), ("BTN_NORTH", "X"), ("BTN_WEST", "Y"),
+    ("BTN_TL", "LB"), ("BTN_TR", "RB"), ("ABS_Z", "LT"), ("ABS_RZ", "RT"),
+    ("BTN_THUMBL", "LS ⬇"), ("BTN_THUMBR", "RS ⬇"),
+    ("BTN_DPAD_UP", "↑"), ("BTN_DPAD_DOWN", "↓"), ("BTN_DPAD_LEFT", "←"), ("BTN_DPAD_RIGHT", "→"),
+    ("BTN_SELECT", "View"), ("BTN_START", "Menu"), ("BTN_MODE", "Xbox"), ("KEY_RECORD", "Share"),
+]
+BUTTON_CODES = [b for b, _ in BUTTONS]
+LAYERS = ("base", "lt", "xbox")
+
+# ---------------------------------------------------------------- catalog
+M = "KEY_LEFTMETA"; S = "KEY_LEFTSHIFT"; C = "KEY_LEFTCTRL"; A = "KEY_LEFTALT"
+def ws(cmd): return f"hyprctl dispatch 'hl.dsp.focus({{ workspace = \"{cmd}\" }})'"
+
+CATALOG = [
+    # group, id, icon, label, keys | None, command | None
+    ("Миша", "click_left", "󰍽", "Лівий клік", ["BTN_LEFT"], None),
+    ("Миша", "click_right", "󰍽", "Правий клік", ["BTN_RIGHT"], None),
+    ("Миша", "click_middle", "󰍽", "Середній клік", ["BTN_MIDDLE"], None),
+
+    ("Клавіші", "enter", "󰌑", "Enter", ["KEY_ENTER"], None),
+    ("Клавіші", "esc", "󱊷", "Esc", ["KEY_ESC"], None),
+    ("Клавіші", "tab", "󰌒", "Tab", ["KEY_TAB"], None),
+    ("Клавіші", "shift_tab", "󰌥", "Shift+Tab", [S, "KEY_TAB"], None),
+    ("Клавіші", "space", "󱁐", "Пробіл", ["KEY_SPACE"], None),
+    ("Клавіші", "backspace", "󰁮", "Backspace", ["KEY_BACKSPACE"], None),
+    ("Клавіші", "delete", "󰆴", "Delete", ["KEY_DELETE"], None),
+    ("Клавіші", "up", "󰁝", "Стрілка вгору", ["KEY_UP"], None),
+    ("Клавіші", "down", "󰁅", "Стрілка вниз", ["KEY_DOWN"], None),
+    ("Клавіші", "left", "󰁍", "Стрілка вліво", ["KEY_LEFT"], None),
+    ("Клавіші", "right", "󰁔", "Стрілка вправо", ["KEY_RIGHT"], None),
+    ("Клавіші", "home", "󰞓", "Home", ["KEY_HOME"], None),
+    ("Клавіші", "end", "󰞔", "End", ["KEY_END"], None),
+    ("Клавіші", "pgup", "󰞕", "Page Up", ["KEY_PAGEUP"], None),
+    ("Клавіші", "pgdn", "󰞒", "Page Down", ["KEY_PAGEDOWN"], None),
+    ("Клавіші", "copy", "󰆏", "Копіювати", [M, "KEY_C"], None),
+    ("Клавіші", "paste", "󰆒", "Вставити", [M, "KEY_V"], None),
+    ("Клавіші", "cut", "󰆐", "Вирізати", [M, "KEY_X"], None),
+    ("Клавіші", "select_all", "󰒆", "Виділити все", [M, "KEY_A"], None),
+    ("Клавіші", "undo", "󰕌", "Скасувати (Ctrl+Z)", [C, "KEY_Z"], None),
+    ("Клавіші", "redo", "󰑎", "Повторити (Ctrl+Shift+Z)", [C, S, "KEY_Z"], None),
+
+    ("Вікна", "close", "󰅖", "Закрити вікно", [M, "KEY_W"], None),
+    ("Вікна", "fullscreen", "󰊓", "На весь екран", [M, "KEY_F"], None),
+    ("Вікна", "float", "󰖲", "Плаваюче / плитка", [M, "KEY_T"], None),
+    ("Вікна", "move_drag", "󰆾", "Перемістити (тримай і веди стіком)", [M, "BTN_LEFT"], None),
+    ("Вікна", "resize_drag", "󰩨", "Змінити розмір (тримай і веди стіком)", [M, "BTN_RIGHT"], None),
+    ("Вікна", "next_window", "󰒭", "Наступне вікно", [A, "KEY_TAB"], None),
+    ("Вікна", "prev_window", "󰒮", "Попереднє вікно", [S, A, "KEY_TAB"], None),
+    ("Вікна", "focus_up", "󰁝", "Фокус вище", [M, "KEY_UP"], None),
+    ("Вікна", "focus_down", "󰁅", "Фокус нижче", [M, "KEY_DOWN"], None),
+    ("Вікна", "focus_left", "󰁍", "Фокус ліворуч", [M, "KEY_LEFT"], None),
+    ("Вікна", "focus_right", "󰁔", "Фокус праворуч", [M, "KEY_RIGHT"], None),
+    ("Вікна", "swap_left", "󰁍", "Поміняти з лівим", [M, S, "KEY_LEFT"], None),
+    ("Вікна", "swap_right", "󰁔", "Поміняти з правим", [M, S, "KEY_RIGHT"], None),
+    ("Вікна", "swap_up", "󰁝", "Поміняти з верхнім", [M, S, "KEY_UP"], None),
+    ("Вікна", "swap_down", "󰁅", "Поміняти з нижнім", [M, S, "KEY_DOWN"], None),
+    ("Вікна", "minimize", "󰖰", "Згорнути в док", [M, "KEY_M"], None),
+    ("Вікна", "pop_out", "󰐃", "Винести поверх (float + pin)", [M, "KEY_O"], None),
+    ("Вікна", "split", "󰯌", "Змінити поділ", [M, "KEY_J"], None),
+
+    ("Групи вікон", "group_toggle", "󰓩", "Групувати / розгрупувати", [M, "KEY_G"], None),
+    ("Групи вікон", "group_out", "󰓪", "Вийти з групи", [A, M, "KEY_G"], None),
+    ("Групи вікон", "group_next", "󰒭", "Наступне в групі", [A, M, "KEY_TAB"], None),
+    ("Групи вікон", "group_prev", "󰒮", "Попереднє в групі", [S, A, M, "KEY_TAB"], None),
+
+    ("Робочі столи", "ws_next", "󰒭", "Наступний робочий стіл", None, ws("r+1")),
+    ("Робочі столи", "ws_prev", "󰒮", "Попередній робочий стіл", None, ws("r-1")),
+    ("Робочі столи", "ws_former", "󰕌", "Минулий робочий стіл", [C, M, "KEY_TAB"], None),
+    ("Робочі столи", "scratchpad", "󰘓", "Схований стіл (Win+S)", [M, "KEY_S"], None),
+] + [
+    ("Робочі столи", f"ws_{n}", "󰍹", f"Робочий стіл {n}", [M, f"KEY_{n % 10}"], None) for n in range(1, 11)
+] + [
+    ("Запуск", "omarchy_menu", "󰀻", "Меню Omarchy", [M, "KEY_SPACE"], None),
+    ("Запуск", "apps", "", "Програми (запуск)", [M, A, "KEY_SPACE"], None),
+    ("Запуск", "terminal", "", "Термінал", [M, "KEY_ENTER"], None),
+    ("Запуск", "browser", "󰖟", "Браузер", [S, M, "KEY_B"], None),
+    ("Запуск", "files", "󰉋", "Файли", [S, M, "KEY_F"], None),
+    ("Запуск", "herdr", "󰆍", "Herdr", [C, M, "KEY_ENTER"], None),
+    ("Запуск", "editor", "󰷈", "Редактор тексту", [S, M, "KEY_N"], None),
+    ("Запуск", "music", "󰝚", "Музика", [S, M, "KEY_M"], None),
+    ("Запуск", "keybindings", "󰌌", "Гарячі клавіші Omarchy", [M, "KEY_K"], None),
+
+    ("Система", "vol_up", "󰝝", "Гучність голосніше", ["KEY_VOLUMEUP"], None),
+    ("Система", "vol_down", "󰝞", "Гучність тихіше", ["KEY_VOLUMEDOWN"], None),
+    ("Система", "mute", "󰝟", "Без звуку", ["KEY_MUTE"], None),
+    ("Система", "play_pause", "󰐎", "Музика: пауза / грати", ["KEY_PLAYPAUSE"], None),
+    ("Система", "next_track", "󰒭", "Музика: наступна", ["KEY_NEXTSONG"], None),
+    ("Система", "prev_track", "󰒮", "Музика: попередня", ["KEY_PREVIOUSSONG"], None),
+    ("Система", "screenshot", "󰹑", "Скріншот", ["KEY_SYSRQ"], None),
+    ("Система", "record", "󰑋", "Запис екрана", [A, "KEY_SYSRQ"], None),
+    ("Система", "capture_menu", "󰄀", "Меню захоплення", [C, M, "KEY_C"], None),
+    ("Система", "notifications", "󰂚", "Сповіщення", [M, "KEY_COMMA"], None),
+    ("Система", "notif_clear", "󰎟", "Прибрати всі сповіщення", [S, M, "KEY_COMMA"], None),
+    ("Система", "lock", "󰌾", "Заблокувати", [C, M, "KEY_L"], None),
+    ("Система", "system_menu", "󰐥", "Меню живлення", [M, "KEY_ESC"], None),
+
+    ("Назад / Вперед", "back", "󰁍", "Назад", [A, "KEY_LEFT"], None),
+    ("Назад / Вперед", "forward", "󰁔", "Вперед", [A, "KEY_RIGHT"], None),
+    ("Назад / Вперед", "tab_next", "󰖯", "Наступна вкладка", [C, "KEY_TAB"], None),
+    ("Назад / Вперед", "tab_prev", "󰖯", "Попередня вкладка", [C, S, "KEY_TAB"], None),
+    ("Назад / Вперед", "tab_new", "󰐕", "Нова вкладка", [C, "KEY_T"], None),
+    ("Назад / Вперед", "tab_close", "󰅖", "Закрити вкладку", [C, "KEY_W"], None),
+    ("Назад / Вперед", "reload", "󰑐", "Оновити", ["KEY_F5"], None),
+    ("Назад / Вперед", "zoom_in", "󰛭", "Збільшити", [C, "KEY_EQUAL"], None),
+    ("Назад / Вперед", "zoom_out", "󰛬", "Зменшити", [C, "KEY_MINUS"], None),
+    ("Назад / Вперед", "zoom_reset", "󰍉", "Масштаб 100%", [C, "KEY_0"], None),
+
+    ("Мова і текст", "dictation_hold", "󰍬", "Диктовка (тримай і говори)", ["KEY_RIGHTALT"], None),
+    ("Мова і текст", "dictation_toggle", "󰍬", "Диктовка вкл/викл", [A, "KEY_SPACE"], None),
+    ("Мова і текст", "switch_layout", "󰌌", "Змінити мову", [M, "KEY_I"], None),
+    ("Мова і текст", "emoji", "󰞅", "Емодзі", [C, M, "KEY_E"], None),
+
+    ("DeskPad", "cheatsheet", "󰋖", "Шпаргалка DeskPad", None, "gamepad-help"),
+]
+ACTIONS = {a[1]: {"group": a[0], "id": a[1], "icon": a[2], "label": a[3], "keys": a[4], "command": a[5]} for a in CATALOG}
+GROUPS = list(dict.fromkeys(a[0] for a in CATALOG))
+
+DEFAULT = {
+    "layers": {"lt": "ABS_Z", "xbox": "BTN_MODE"},
+    "sticks": {"RSTICK": "cursor", "LSTICK": "scroll"},
+    "bindings": {
+        "base": {"BTN_SOUTH": "click_left", "BTN_EAST": "click_right", "BTN_NORTH": "enter", "BTN_WEST": "esc",
+                 "BTN_THUMBL": "dictation_hold", "BTN_THUMBR": "click_middle",
+                 "BTN_DPAD_UP": "up", "BTN_DPAD_DOWN": "down", "BTN_DPAD_LEFT": "left", "BTN_DPAD_RIGHT": "right",
+                 "BTN_TL": "prev_window", "BTN_TR": "next_window", "ABS_RZ": "apps",
+                 "BTN_START": "omarchy_menu", "KEY_RECORD": "screenshot", "BTN_SELECT": "cheatsheet"},
+        "lt": {"BTN_SOUTH": "move_drag", "BTN_EAST": "resize_drag", "BTN_WEST": "close", "BTN_NORTH": "fullscreen",
+               "BTN_DPAD_UP": "focus_up", "BTN_DPAD_DOWN": "focus_down", "BTN_DPAD_LEFT": "focus_left",
+               "BTN_DPAD_RIGHT": "focus_right"},
+        "xbox": {"BTN_SOUTH": "terminal", "BTN_EAST": "close", "BTN_NORTH": "fullscreen", "BTN_WEST": "float",
+                 "BTN_TL": "ws_prev", "BTN_TR": "ws_next", "ABS_Z": "tab_prev", "ABS_RZ": "tab_next",
+                 "BTN_DPAD_UP": "vol_up", "BTN_DPAD_DOWN": "vol_down", "BTN_DPAD_LEFT": "back",
+                 "BTN_DPAD_RIGHT": "forward", "BTN_THUMBL": "dictation_toggle", "BTN_START": "notifications",
+                 "KEY_RECORD": "record"},
+    },
+    "custom": {},   # "layer:BUTTON" -> {"keys": [...]} | {"command": "..."}, + "label", "icon"
+    "settings": {"RSTICK_SENSITIVITY": "16", "LSTICK_SENSITIVITY": "8", "RSTICK_DEADZONE": "15", "LSTICK_DEADZONE": "12"},
+    "prefs": {"hint": True},
+}
+
+# ---------------------------------------------------------------- state
+def config_path():
+    return f"{CONF_DIR}/{DEVICE}.toml"
+
+def load_state():
+    """DeskPad's model lives in settings.json; when it has none yet it is imported from the current toml."""
+    prefs = {}
     try:
-        d = json.load(open(PREFS_FILE))
-    except Exception:
-        d = {}
-    return {k: bool(d.get(k, v)) for k, v in PREF_DEFAULTS.items()}
-
-def set_pref(name, value):
-    if name not in PREF_DEFAULTS:
-        sys.exit(f"unknown pref {name}")
-    d = prefs(); d[name] = value.lower() in ("1", "true", "yes", "on")
-    os.makedirs(os.path.dirname(PREFS_FILE), exist_ok=True)
-    json.dump(d, open(PREFS_FILE, "w"))
-
-ALLOWED = {"LSTICK_SENSITIVITY": (1, 64), "RSTICK_SENSITIVITY": (1, 64),
-           "LSTICK_DEADZONE": (0, 128), "RSTICK_DEADZONE": (0, 128)}
-
-def main_config():
-    for p in sorted(glob.glob(f"{CONF_DIR}/*.toml")):
-        if "::" not in os.path.basename(p) and not os.path.basename(p).startswith("."):
-            return p
-    return None
-
-def data():
-    path = main_config()
-    items, settings = [], {}
-    if path:
-        section = ""
-        for line in open(path, encoding="utf-8"):
-            s = line.strip()
-            m = re.match(r"^\[(\w+)\]", s)
-            if m:
-                section = m.group(1); continue
-            m = re.match(r'^#@@\s+([A-Z0-9_-]+)\s+(.*?)\s*\|\s*(.+)$', s)          # doc-only line
-            if not m:
-                m = re.match(r'^([A-Z0-9_-]+)\s*=.*#@\s*(.*?)\s*\|\s*(.+)$', s)
-            if m:
-                key, icon, label = m.groups()
-                if section == "settings" and key in ("LSTICK", "RSTICK"):
-                    pass
-                items.append({"key": key[:40], "icon": icon[:8], "label": label.strip()[:80]})
-        try:
-            settings = tomllib.load(open(path, "rb")).get("settings", {})
-        except Exception:
-            settings = {}
-    theme = {}
-    try:
-        theme = tomllib.load(open(f"{HOME}/.local/state/omarchy/current/theme/colors.toml", "rb"))
+        st = json.load(open(PREFS_FILE))
+        if isinstance(st, dict) and "bindings" in st:
+            for k, v in DEFAULT.items():
+                st.setdefault(k, copy.deepcopy(v))
+            return st
+        prefs = st if isinstance(st, dict) else {}
     except Exception:
         pass
-    active = subprocess.run(["systemctl", "--user", "is-active", "-q", "makima"]).returncode == 0
-    print(json.dumps({"items": items, "settings": settings, "theme": theme,
-                      "active": active, "prefs": prefs(), "config": path or ""}, ensure_ascii=False))
+    st = import_toml()
+    st["prefs"].update({k: v for k, v in prefs.items() if k in DEFAULT["prefs"]})
+    return st
 
-def set_value(key, value):
-    if key not in ALLOWED:
-        sys.exit(f"unknown key {key}")
-    lo, hi = ALLOWED[key]
-    v = max(lo, min(hi, int(float(value))))
-    path = main_config()
-    text = open(path, encoding="utf-8").read()
-    pat = re.compile(rf'^({key}\s*=\s*)"[^"]*"', re.M)
-    text = pat.sub(rf'\g<1>"{v}"', text) if pat.search(text) else text.replace("[settings]\n", f'[settings]\n{key} = "{v}"\n', 1)
-    open(path, "w", encoding="utf-8").write(text)
+def import_toml():
+    st = copy.deepcopy(DEFAULT)
+    path = config_path()
+    if not os.path.exists(path):
+        return st
+    try:
+        data = tomllib.load(open(path, "rb"))
+    except Exception:
+        return st
+    by_keys = {tuple(a["keys"]): aid for aid, a in ACTIONS.items() if a["keys"]}
+    by_cmd = {a["command"]: aid for aid, a in ACTIONS.items() if a["command"]}
+    rev = {v: k for k, v in st["layers"].items()}
+    binds = {"base": {}, "lt": {}, "xbox": {}}
+    labels = {}
+    for line in open(path, encoding="utf-8"):
+        m = re.match(r'^([A-Z0-9_-]+)\s*=.*#@\s*(.*?)\s*\|\s*(.+)$', line.strip())
+        if m: labels[m.group(1)] = (m.group(2), m.group(3).strip())
+    for section in ("remap", "commands"):
+        for key, val in data.get(section, {}).items():
+            parts = key.split("-")
+            if len(parts) == 1: layer, btn = "base", parts[0]
+            elif len(parts) == 2 and parts[0] in rev: layer, btn = rev[parts[0]], parts[1]
+            else: continue
+            if btn not in BUTTON_CODES or not val: continue
+            aid = by_keys.get(tuple(val)) if section == "remap" else by_cmd.get(val[0])
+            if aid:
+                binds[layer][btn] = aid
+            else:
+                icon, label = labels.get(key, ("󰘳", "Своя дія"))
+                entry = {"keys": list(val)} if section == "remap" else {"command": val[0]}
+                st["custom"][f"{layer}:{btn}"] = entry | {"icon": icon, "label": label}
+                binds[layer][btn] = "custom"
+    if any(binds.values()):
+        st["bindings"] = binds
+    for k in DEFAULT["settings"]:
+        if k in data.get("settings", {}):
+            st["settings"][k] = str(data["settings"][k])
+    if "cheatsheet" not in st["bindings"]["base"].values():
+        st["bindings"]["base"]["BTN_SELECT"] = "cheatsheet"
+    return st
+
+def action_of(st, layer, btn):
+    aid = st["bindings"][layer].get(btn)
+    if not aid: return None
+    if aid == "custom":
+        c = st["custom"].get(f"{layer}:{btn}")
+        if not c: return None
+        return {"id": "custom", "group": "Своє", "icon": c.get("icon", "󰘳"), "label": c.get("label", "Своя дія"),
+                "keys": c.get("keys"), "command": c.get("command")}
+    return ACTIONS.get(aid)
+
+# ---------------------------------------------------------------- toml writer
+def q(s):
+    return json.dumps(s, ensure_ascii=False)
+
+def render(st):
+    mods = st["layers"]
+    remap, cmds = [], []
+    titles = {"base": "Звичайні кнопки", "lt": f"Шар LT (тримай {mods['lt']})", "xbox": f"Шар Xbox (тримай {mods['xbox']})"}
+    for layer in LAYERS:
+        r, c = [], []
+        for btn in BUTTON_CODES:
+            a = action_of(st, layer, btn)
+            if not a: continue
+            key = btn if layer == "base" else f"{mods[layer]}-{btn}"
+            label = a["label"].replace("|", "/")
+            if a.get("keys"):
+                r.append(f"{key} = [{', '.join(q(k) for k in a['keys'])}]  #@ {a['icon']} | {label}")
+            elif a.get("command"):
+                c.append(f"{key} = [{q(a['command'])}]  #@ {a['icon']} | {label}")
+        if r: remap += [f"# --- {titles[layer]} ---"] + r
+        if c: cmds += [f"# --- {titles[layer]} ---"] + c
+    roles = {"cursor": "курсор", "scroll": "прокрутка", "off": "вимкнено"}
+    sticks = st["sticks"]
+    out = [
+        "# DeskPad: геймпад → керування ПК (makima).",
+        "# Цей файл генерує DeskPad — змінюй кнопки в DeskPad (кнопка View → ✎ Редагувати).",
+        "# Підписи для шпаргалки:  #@ іконка | Що робить",
+        "", "[remap]", *remap, "", "[commands]", *cmds, "", "[settings]",
+        "# Стіками керує deskpad-watch (плавний курсор), тому makima їх не чіпає.",
+        f'RSTICK = "disabled"  #@ 󰆽 | Правий стік — {roles[sticks["RSTICK"]]}',
+        f'LSTICK = "disabled"  #@ 󰡏 | Лівий стік — {roles[sticks["LSTICK"]]}' + (" (з LT — курсор)" if sticks["LSTICK"] != "cursor" else ""),
+    ]
+    out += [f"{k} = {q(str(v))}" for k, v in st["settings"].items()]
+    out += [f'CUSTOM_MODIFIERS = {q(mods["xbox"] + "-" + mods["lt"])}', '16_BIT_AXIS = "true"', 'GRAB_DEVICE = "false"', ""]
+    return "\n".join(out)
+
+def makima_ok():
+    return subprocess.run(["systemctl", "--user", "is-active", "-q", "makima"]).returncode == 0
+
+def restart_makima():
+    subprocess.run(["systemctl", "--user", "reset-failed", "makima"], stderr=subprocess.DEVNULL)
     subprocess.run(["systemctl", "--user", "restart", "makima"])
 
+def write_state(st):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(PREFS_FILE + ".tmp", "w") as f:
+        json.dump(st, f, ensure_ascii=False, indent=1)
+    os.replace(PREFS_FILE + ".tmp", PREFS_FILE)
+
+def save(st):
+    """write toml + state with backup; roll back if makima does not survive"""
+    os.makedirs(BACKUP_DIR, exist_ok=True); os.makedirs(CONF_DIR, exist_ok=True)
+    path = config_path()
+    stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1000000:06d}"
+    had = os.path.exists(path)
+    if had: shutil.copy2(path, f"{BACKUP_DIR}/{stamp}.toml")
+    if os.path.exists(PREFS_FILE): shutil.copy2(PREFS_FILE, f"{BACKUP_DIR}/{stamp}.json")
+    text = render(st)
+    tomllib.loads(text)  # never write an invalid file
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+    write_state(st)
+    for old in sorted(glob.glob(f"{BACKUP_DIR}/*"))[:-60]:
+        os.remove(old)
+    restart_makima()
+    time.sleep(1.2)
+    if not makima_ok() and had:
+        shutil.copy2(f"{BACKUP_DIR}/{stamp}.toml", path)
+        if os.path.exists(f"{BACKUP_DIR}/{stamp}.json"):
+            shutil.copy2(f"{BACKUP_DIR}/{stamp}.json", PREFS_FILE)
+        restart_makima()
+        fail("makima не запустилась із новими кнопками — повернув як було")
+
+def fail(msg):
+    print(json.dumps({"ok": False, "error": msg}, ensure_ascii=False)); sys.exit(1)
+
+def ok():
+    print(json.dumps({"ok": True}))
+
+# ---------------------------------------------------------------- commands
+def check_layer_button(st, layer, btn):
+    if layer not in LAYERS: fail(f"невідомий шар {layer}")
+    if btn not in BUTTON_CODES: fail(f"невідома кнопка {btn}")
+    if layer == "base" and btn in st["layers"].values(): fail("ця кнопка — модифікатор шару")
+    if layer != "base" and btn == st["layers"][layer]: fail("це сама кнопка шару")
+
+def remove_action_everywhere(st, aid, keep=None):
+    for layer in LAYERS:
+        for btn, a in list(st["bindings"][layer].items()):
+            if a == aid and (layer, btn) != keep:
+                del st["bindings"][layer][btn]
+
+def guard_cheatsheet(st, layer, btn):
+    if st["bindings"][layer].get(btn) == "cheatsheet":
+        fail("шпаргалку не можна прибрати — перенеси її на іншу кнопку")
+
+def cmd_bind(layer, btn, aid, mode=""):
+    st = load_state(); check_layer_button(st, layer, btn)
+    if aid not in ACTIONS: fail(f"невідома дія {aid}")
+    if aid == "cheatsheet" and layer != "base": fail("шпаргалка може бути тільки на звичайній кнопці")
+    if aid != "cheatsheet": guard_cheatsheet(st, layer, btn)
+    if aid == "cheatsheet" or mode == "move":
+        remove_action_everywhere(st, aid, keep=(layer, btn))
+    st["custom"].pop(f"{layer}:{btn}", None)
+    st["bindings"][layer][btn] = aid
+    save(st); ok()
+
+def cmd_custom(layer, btn, kind, value, label):
+    st = load_state(); check_layer_button(st, layer, btn); guard_cheatsheet(st, layer, btn)
+    label = (label or "Своя дія").strip().replace("\n", " ")[:60] or "Своя дія"
+    if kind == "keys":
+        keys = [k for k in value.split("+") if k]
+        if not keys or any(not re.fullmatch(r"(KEY|BTN)_[A-Z0-9_]+", k) for k in keys): fail("незрозуміла комбінація")
+        entry = {"keys": keys, "icon": "󰌌", "label": label}
+    elif kind == "command":
+        value = value.strip()
+        if not value or "\n" in value or len(value) > 300: fail("команда має бути одним рядком")
+        entry = {"command": value, "icon": "󰆍", "label": label}
+    else:
+        fail("невідомий тип")
+    st["custom"][f"{layer}:{btn}"] = entry
+    st["bindings"][layer][btn] = "custom"
+    save(st); ok()
+
+def cmd_unbind(layer, btn):
+    st = load_state(); check_layer_button(st, layer, btn); guard_cheatsheet(st, layer, btn)
+    st["bindings"][layer].pop(btn, None); st["custom"].pop(f"{layer}:{btn}", None)
+    save(st); ok()
+
+def cmd_modifier(layer, btn):
+    st = load_state()
+    if layer not in ("lt", "xbox"): fail("модифікатор буває тільки в шарів LT і Xbox")
+    if btn not in BUTTON_CODES: fail(f"невідома кнопка {btn}")
+    other = "xbox" if layer == "lt" else "lt"
+    if btn == st["layers"][other]: fail("ця кнопка вже модифікатор іншого шару")
+    if st["bindings"]["base"].get(btn) == "cheatsheet": fail("на цій кнопці шпаргалка — спершу перенеси її")
+    if btn == st["layers"][layer]: ok(); return
+    st["bindings"]["base"].pop(btn, None); st["custom"].pop(f"base:{btn}", None)   # її власна дія зникає
+    st["bindings"][layer].pop(btn, None); st["custom"].pop(f"{layer}:{btn}", None)  # не може бути у своєму шарі
+    st["layers"][layer] = btn                                                        # стара кнопка шару стає вільною
+    save(st); ok()
+
+def cmd_stick(stick, role):
+    st = load_state()
+    if stick not in ("LSTICK", "RSTICK") or role not in ("cursor", "scroll", "off"): fail("невідомий стік або роль")
+    st["sticks"][stick] = role
+    save(st); ok()
+
+def cmd_set(key, value):
+    limits = {"LSTICK_SENSITIVITY": (1, 64), "RSTICK_SENSITIVITY": (1, 64), "LSTICK_DEADZONE": (0, 128), "RSTICK_DEADZONE": (0, 128)}
+    if key not in limits: fail(f"невідомий параметр {key}")
+    lo, hi = limits[key]
+    st = load_state(); st["settings"][key] = str(max(lo, min(hi, int(float(value)))))
+    save(st); ok()
+
+def cmd_pref(name, value):
+    st = load_state()
+    if name not in DEFAULT["prefs"]: fail(f"невідомий параметр {name}")
+    st["prefs"][name] = value.lower() in ("1", "true", "yes", "on")
+    write_state(st); ok()
+
+def cmd_reset():
+    prefs = load_state().get("prefs", DEFAULT["prefs"])
+    st = copy.deepcopy(DEFAULT); st["prefs"] = prefs
+    save(st); ok()
+
+def cmd_data():
+    st = load_state()
+    bindings = {}
+    for layer in LAYERS:
+        bindings[layer] = {}
+        for btn in BUTTON_CODES:
+            a = action_of(st, layer, btn)
+            if a: bindings[layer][btn] = {"id": a["id"], "icon": a["icon"], "label": a["label"]}
+    theme = {}
+    try: theme = tomllib.load(open(f"{HOME}/.local/state/omarchy/current/theme/colors.toml", "rb"))
+    except Exception: pass
+    print(json.dumps({
+        "ok": True, "active": makima_ok(),
+        "buttons": [{"code": c, "name": n} for c, n in BUTTONS],
+        "layers": st["layers"], "sticks": st["sticks"], "settings": st["settings"], "prefs": st["prefs"],
+        "bindings": bindings, "groups": GROUPS,
+        "catalog": [{"group": a["group"], "id": a["id"], "icon": a["icon"], "label": a["label"]} for a in ACTIONS.values()],
+        "theme": theme,
+    }, ensure_ascii=False))
+
+def main():
+    a = sys.argv[1:] or ["data"]
+    cmds = {"data": (cmd_data, (0,)), "bind": (cmd_bind, (3, 4)), "custom": (cmd_custom, (5,)), "unbind": (cmd_unbind, (2,)),
+            "modifier": (cmd_modifier, (2,)), "stick": (cmd_stick, (2,)), "set": (cmd_set, (2,)), "pref": (cmd_pref, (2,)),
+            "reset": (cmd_reset, (0,))}
+    if a[0] not in cmds or len(a) - 1 not in cmds[a[0]][1]:
+        sys.exit(__doc__)
+    cmds[a[0]][0](*a[1:])
+
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "data"
-    if cmd == "data": data()
-    elif cmd == "set" and len(sys.argv) == 4: set_value(sys.argv[2], sys.argv[3])
-    elif cmd == "pref" and len(sys.argv) == 4: set_pref(sys.argv[2], sys.argv[3])
-    else: sys.exit(__doc__)
+    main()

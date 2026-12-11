@@ -19,6 +19,26 @@ def shell(*args):
 def makima_active():
     return subprocess.run(["systemctl", "--user", "is-active", "-q", "makima"]).returncode == 0
 
+class Model:
+    """DeskPad's own model (~/.config/deskpad/settings.json): layer modifiers, view button, stick roles."""
+    PATH = f"{HOME}/.config/deskpad/settings.json"
+    def __init__(self): self.mtime, self.v = None, {}
+    def get(self):
+        try:
+            m = os.path.getmtime(self.PATH)
+            if m != self.mtime:
+                self.v = json.load(open(self.PATH)); self.mtime = m
+        except Exception:
+            pass
+        return self.v
+    def layer(self, name, default):
+        return (self.get().get("layers") or {}).get(name, default)
+    def view(self):
+        base = (self.get().get("bindings") or {}).get("base") or {}
+        return next((b for b, a in base.items() if a == "cheatsheet"), "BTN_SELECT")
+    def stick(self, name, default):
+        return (self.get().get("sticks") or {}).get(name, default)
+
 class Settings:
     def __init__(self): self.path, self.mtime, self.v = None, 0, {}
     def get(self):
@@ -74,7 +94,19 @@ def stick_vec(x, y, dz):
     k = (m2 ** 2.2) / m
     return nx * k, ny * k
 
-def run(dev, ui, sock, cfg):
+def code_of(name):
+    return getattr(e, name, None)
+
+def is_held(name, held, axes):
+    """модифікатор може бути кнопкою або курком (ABS_Z / ABS_RZ)"""
+    if name in ("ABS_Z", "ABS_RZ"):
+        return axes.get(code_of(name), 0) > LT_ON
+    if name.startswith("BTN_DPAD_"):
+        hx, hy = axes.get(e.ABS_HAT0X, 0), axes.get(e.ABS_HAT0Y, 0)
+        return {"BTN_DPAD_UP": hy < 0, "BTN_DPAD_DOWN": hy > 0, "BTN_DPAD_LEFT": hx < 0, "BTN_DPAD_RIGHT": hx > 0}[name]
+    return code_of(name) in held
+
+def run(dev, ui, sock, cfg, model):
     held, axes, lt = set(), {}, False
     shown, since, combo_since, combo_done = "none", {}, None, False
     acc = {"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0}
@@ -97,16 +129,18 @@ def run(dev, ui, sock, cfg):
                     else: held.discard(ev.code); since.pop(ev.code, None)
                 elif ev.type == e.EV_ABS:
                     axes[ev.code] = ev.value
-                    if ev.code == e.ABS_Z:
-                        now_lt = ev.value > LT_ON
-                        if now_lt and not lt: since["LT"] = time.monotonic()
-                        if not now_lt: since.pop("LT", None)
-                        lt = now_lt
         now = time.monotonic(); dt = min(0.05, now - last); last = now
+        lt_name, xbox_name, view_name = model.layer("lt", "ABS_Z"), model.layer("xbox", "BTN_MODE"), model.view()
+        now_lt, now_x = is_held(lt_name, held, axes), is_held(xbox_name, held, axes)
+        if now_lt and not lt: since["LT"] = now
+        if not now_lt: since.pop("LT", None)
+        lt = now_lt
+        if now_x: since.setdefault("XBOX", now)
+        else: since.pop("XBOX", None)
         if now - active_at > 1.0:
             active, active_at = makima_active(), now
         # ігровий режим
-        if e.BTN_MODE in held and e.BTN_SELECT in held:
+        if now_x and is_held(view_name, held, axes):
             combo_since = combo_since or now
             if not combo_done and now - combo_since >= GAME_HOLD:
                 combo_done = True
@@ -117,7 +151,7 @@ def run(dev, ui, sock, cfg):
         # підказка
         want = "none"
         if active:
-            if e.BTN_MODE in held and now - since.get(e.BTN_MODE, now) >= HINT_DELAY: want = "xbox"
+            if now_x and now - since.get("XBOX", now) >= HINT_DELAY: want = "xbox"
             elif lt and now - since.get("LT", now) >= HINT_DELAY: want = "lt"
         if want != shown:
             shell("hint", want); shown = want
@@ -126,14 +160,17 @@ def run(dev, ui, sock, cfg):
         # стіки
         rs = cfg.num("RSTICK_SENSITIVITY", 16); ls = cfg.num("LSTICK_SENSITIVITY", 8)
         rdz = cfg.num("RSTICK_DEADZONE", 15) / 128; ldz = cfg.num("LSTICK_DEADZONE", 12) / 128
-        cx, cy = stick_vec(axes.get(e.ABS_RX, 0), axes.get(e.ABS_RY, 0), rdz)
-        lx, ly = stick_vec(axes.get(e.ABS_X, 0), axes.get(e.ABS_Y, 0), ldz)
+        rv = stick_vec(axes.get(e.ABS_RX, 0), axes.get(e.ABS_RY, 0), rdz)
+        lv = stick_vec(axes.get(e.ABS_X, 0), axes.get(e.ABS_Y, 0), ldz)
+        roles = {"R": model.stick("RSTICK", "cursor"), "L": model.stick("LSTICK", "scroll")}
+        if lt: roles["L"] = "cursor"                       # режим вікна: лівий стік теж курсор
+        cx = cy = lx = ly = 0.0
+        for side, v in (("R", rv), ("L", lv)):
+            if roles[side] == "cursor": cx += v[0]; cy += v[1]
+            elif roles[side] == "scroll": lx += v[0]; ly += v[1]
         speed = 32000.0 / max(1, rs)                       # px/s при повному нахилі
-        sx, sy = 0.0, 0.0
-        if lt:                                             # режим вікна: лівий стік теж курсор
-            sx, sy = lx, ly; lx = ly = 0.0
-        acc["x"] += (cx + sx) * speed * dt
-        acc["y"] += (cy + sy) * speed * dt
+        acc["x"] += cx * speed * dt
+        acc["y"] += cy * speed * dt
         wheel = 2400.0 / max(1, ls)                        # одиниць hi-res (120 = 1 клік) за ... с
         acc["w"] += -ly * wheel * dt * 120 / 10
         acc["h"] += lx * wheel * dt * 120 / 10
@@ -153,6 +190,7 @@ def run(dev, ui, sock, cfg):
         if out: ui.syn()
 
 cfg = Settings()
+model = Model()
 ui = make_pointer()
 while True:
     devs = [os.environ["DESKPAD_DEV"]] if os.environ.get("DESKPAD_DEV") else glob.glob("/dev/input/by-id/*-event-joystick")
@@ -160,6 +198,6 @@ while True:
         time.sleep(2); continue
     try:
         log("pad:", devs[0])
-        run(InputDevice(devs[0]), ui, layout_socket(), cfg)
+        run(InputDevice(devs[0]), ui, layout_socket(), cfg, model)
     except OSError as err:
         log("pad lost:", err); shell("hint", "none"); time.sleep(2)

@@ -26,6 +26,6 @@ Gamepad → desktop control for Omarchy. Owner: multi-man (Ukrainian-speaking; r
   In edit mode each layer lists all buttons; picking an action shows it immediately.
 - Conflicts: picking an action already bound elsewhere → "вже на B — перенести?" → moves it.
 - View/cheatsheet cannot be deleted or cleared — only moved to another button (old place empties).
-- Safety: each change written immediately; backup before write; if makima fails to start → auto-restore; editor history Undo / Redo (Скасувати / Повторити), "Скинути до стандартних".
-- Postponed to an update after 1.0: separate action for short press vs hold.
+- Safety: each change written immediately; backup before write; if makima fails to start → auto-restore; "Скинути до стандартних". Undo/Redo are just actions in the "Клавіші" list (Ctrl+Z, Ctrl+Shift+Z).
+- NO separate short-press vs hold actions (user rejected the idea).
 - "Editor" here = the DeskPad binding-edit mode in the plugin (not Unreal). It is used with the gamepad cursor like a mouse (stick + A = left click) — nothing special.
