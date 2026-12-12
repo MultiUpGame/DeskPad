@@ -443,6 +443,9 @@ def cmd_setup():
         fail("need_packages", "install makima-bin and python-evdev first")
     for src, dst, mode in SETUP_FILES:
         os.makedirs(os.path.dirname(dst), exist_ok=True)
+        new = open(os.path.join(ROOT, src), "rb").read()
+        if os.path.exists(dst) and open(dst, "rb").read() != new and not os.path.exists(dst + ".deskpad-backup"):
+            shutil.copyfile(dst, dst + ".deskpad-backup")   # чужий файл з такою назвою не губимо
         shutil.copyfile(os.path.join(ROOT, src), dst + ".tmp"); os.chmod(dst + ".tmp", mode); os.replace(dst + ".tmp", dst)
     os.makedirs(CONF_DIR, exist_ok=True)
     if not glob.glob(f"{CONF_DIR}/*.toml"):   # чужий конфіг makima не чіпаємо

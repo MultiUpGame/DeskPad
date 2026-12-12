@@ -35,11 +35,26 @@ omarchy plugin add https://github.com/MultiUpGame/DeskPad --enable
 
 `deskpad setup` installs and starts two user services: `makima` (the remapper)
 and `deskpad-watch` (hint bar, game mode, smooth sticks), plus the
-`gamepad-mode` / `gamepad-help` commands. An existing makima config is kept.
+`gamepad-mode` / `gamepad-help` commands. An existing makima config is kept; any other file it replaces is backed up as `<file>.deskpad-backup`.
 If you skip it, DeskPad shows a **Set up** button the first time it opens.
 
 Then press **View** on the gamepad. Update later with
 `omarchy plugin update multi-man.deskpad` — DeskPad refreshes its services by itself.
+
+## Remove
+
+```bash
+systemctl --user disable --now deskpad-watch makima
+omarchy plugin remove multi-man.deskpad
+rm -f ~/.config/systemd/user/deskpad-watch.service ~/.config/systemd/user/makima.service \
+      ~/.local/bin/gamepad-mode ~/.local/bin/gamepad-help
+rm -rf ~/.local/share/deskpad ~/.config/deskpad
+systemctl --user daemon-reload
+```
+
+`~/.config/makima/` is left alone (delete it yourself if makima isn't used for
+anything else). If `deskpad setup` replaced a file that already existed, the
+original is next to it as `<file>.deskpad-backup`.
 
 ## Screenshots
 
