@@ -4,6 +4,10 @@ Versions follow semver. 0.x are pre-releases; 1.0.0 is the first public release.
 
 
 
+
+## 0.6.1 (marketplace review fixes)
+- Opening DeskPad no longer touches the services: an outdated install only shows an **Update services** button. `setup` records what it installed (sha256) and backs up any file that was changed by the user as `<file>.deskpad-backup-<time>` before replacing it.
+- Settings writes are serialized: an exclusive file lock in `bin/deskpad`, unique temp files with fsync + atomic rename, and a write queue in the overlay (preference changes go through it too).
 ## 0.6.0
 - Installs like any Omarchy plugin: `omarchy plugin add https://github.com/MultiUpGame/DeskPad` (the repo root is the plugin).
 - `preview.png` for the plugin marketplace card; README: removal instructions.

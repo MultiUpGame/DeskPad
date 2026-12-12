@@ -19,7 +19,7 @@ the makima config from it, so the file always stays valid. Every write keeps a
 backup and restarts makima; if makima does not come back, the backup is
 restored and the command fails.
 """
-import copy, glob, json, os, re, shutil, subprocess, sys, time, tomllib
+import copy, fcntl, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, tomllib
 
 HOME = os.path.expanduser("~")
 CONF_DIR = os.environ.get("MAKIMA_CONFIG", f"{HOME}/.config/makima")
@@ -295,11 +295,21 @@ def restart_makima():
     subprocess.run(["systemctl", "--user", "reset-failed", "makima"], stderr=subprocess.DEVNULL)
     subprocess.run(["systemctl", "--user", "restart", "makima"])
 
+def atomic_write(path, data, mode=None):
+    """unique temp file in the same folder, fsync, then rename — readers never see a half-written file"""
+    d = os.path.dirname(path); os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix="." + os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data if isinstance(data, bytes) else data.encode("utf-8")); f.flush(); os.fsync(f.fileno())
+        if mode is not None: os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp): os.remove(tmp)
+        raise
+
 def write_state(st):
-    os.makedirs(STATE_DIR, exist_ok=True)
-    with open(PREFS_FILE + ".tmp", "w") as f:
-        json.dump(st, f, ensure_ascii=False, indent=1)
-    os.replace(PREFS_FILE + ".tmp", PREFS_FILE)
+    atomic_write(PREFS_FILE, json.dumps(st, ensure_ascii=False, indent=1))
 
 def save(st):
     """write toml + state with backup; roll back if makima does not survive"""
@@ -311,9 +321,7 @@ def save(st):
     if os.path.exists(PREFS_FILE): shutil.copy2(PREFS_FILE, f"{BACKUP_DIR}/{stamp}.json")
     text = render(st)
     tomllib.loads(text)  # never write an invalid file
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(path + ".tmp", path)
+    atomic_write(path, text)
     write_state(st)
     for old in sorted(glob.glob(f"{BACKUP_DIR}/*"))[:-60]:
         os.remove(old)
@@ -431,22 +439,36 @@ def have_packages():
     except Exception: return False
     return shutil.which("makima") is not None
 
+INSTALLED_FILE = f"{STATE_DIR}/installed.json"   # sha256 of every file setup wrote, to tell an update from a user edit
+
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest() if os.path.exists(path) else None
+
 def setup_state():
+    """read-only: nothing is installed or restarted here — only `deskpad setup` (an explicit click) does that"""
+    try: recorded = json.load(open(INSTALLED_FILE))
+    except Exception: recorded = {}
     installed = all(os.path.exists(dst) for _, dst, _ in SETUP_FILES)
-    current = installed and all(open(os.path.join(ROOT, src), "rb").read() == open(dst, "rb").read()
-                                for src, dst, _ in SETUP_FILES if os.path.exists(os.path.join(ROOT, src)))
+    current = installed and all(sha(os.path.join(ROOT, src)) == sha(dst) for src, dst, _ in SETUP_FILES)
+    modified = [dst for _, dst, _ in SETUP_FILES if os.path.exists(dst) and recorded.get(dst) and recorded[dst] != sha(dst)]
     enabled = subprocess.run(["systemctl", "--user", "is-enabled", "-q", "makima", "deskpad-watch"]).returncode == 0
-    return {"packages": have_packages(), "installed": installed and enabled, "current": current}
+    return {"packages": have_packages(), "installed": installed and enabled, "current": current, "modified": modified}
 
 def cmd_setup():
     if not have_packages():
         fail("need_packages", "install makima-bin and python-evdev first")
+    try: recorded = json.load(open(INSTALLED_FILE))
+    except Exception: recorded = {}
+    stamp = time.strftime("%Y%m%d-%H%M%S")
     for src, dst, mode in SETUP_FILES:
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
         new = open(os.path.join(ROOT, src), "rb").read()
-        if os.path.exists(dst) and open(dst, "rb").read() != new and not os.path.exists(dst + ".deskpad-backup"):
-            shutil.copyfile(dst, dst + ".deskpad-backup")   # чужий файл з такою назвою не губимо
-        shutil.copyfile(os.path.join(ROOT, src), dst + ".tmp"); os.chmod(dst + ".tmp", mode); os.replace(dst + ".tmp", dst)
+        old = sha(dst)
+        # a file that isn't exactly what DeskPad wrote last time (someone else's, or edited by the user) is kept as a backup
+        if old and old != hashlib.sha256(new).hexdigest() and old != recorded.get(dst):
+            shutil.copy2(dst, f"{dst}.deskpad-backup-{stamp}")
+        atomic_write(dst, new, mode)
+        recorded[dst] = hashlib.sha256(new).hexdigest()
+    atomic_write(INSTALLED_FILE, json.dumps(recorded, indent=1))
     os.makedirs(CONF_DIR, exist_ok=True)
     if not glob.glob(f"{CONF_DIR}/*.toml"):   # чужий конфіг makima не чіпаємо
         for f in glob.glob(os.path.join(ROOT, "config", "makima", "*.toml")):
@@ -485,7 +507,13 @@ def main():
             "reset": (cmd_reset, (0,)), "setup": (cmd_setup, (0,))}
     if a[0] not in cmds or len(a) - 1 not in cmds[a[0]][1]:
         sys.exit(__doc__)
-    cmds[a[0]][0](*a[1:])
+    if a[0] == "data":
+        cmds[a[0]][0](*a[1:]); return
+    # one writer at a time: overlapping saves (fast slider moves, pref toggles) queue here instead of racing
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(f"{STATE_DIR}/.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        cmds[a[0]][0](*a[1:])
 
 if __name__ == "__main__":
     main()

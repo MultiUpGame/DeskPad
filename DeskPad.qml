@@ -190,11 +190,22 @@ Item {
     function showHint(mode) { root.hintMode = (mode === "xbox" || mode === "lt") ? mode : "none" }
 
     // --- запис змін через helper ---
+    // записи йдуть по черзі, по одному (helper ще й тримає файлове блокування)
+    property var queue: []
     function run(args) {
-        if (root.busy) return
+        if (root.busy) {   // та сама настройка вже в черзі (повзунок тягнуть) — лишаємо тільки останнє значення
+            const same = q => q[0] === args[0] && q[1] === args[1] && (args[0] === "set" || args[0] === "pref")
+            root.queue = root.queue.filter(q => !same(q)).concat([args]); return
+        }
         root.busy = true; root.message = tr("ui.saving")
         writer.command = [root.helper].concat(args)
         writer.running = true
+    }
+    function runNext() {
+        if (!root.queue.length) return false
+        const next = root.queue[0]; root.queue = root.queue.slice(1)
+        root.busy = false; root.run(next)
+        return true
     }
     Process {
         id: writer
@@ -202,9 +213,8 @@ Item {
             onStreamFinished: {
                 let res = { ok: false, code: "no_answer", error: "no answer" }
                 try { res = JSON.parse(text) } catch (e) {}
-                root.busy = false
                 root.message = res.ok ? "" : ("⚠ " + tr("err." + (res.code || "unknown"), res.error || "error"))
-                root.reload()
+                if (!root.runNext()) { root.busy = false; root.reload() }
             }
         }
     }
@@ -215,12 +225,7 @@ Item {
             onStreamFinished: {
                 try {
                     const d = JSON.parse(text)
-                    if (d.ok) {
-                        root.model = d
-                        // плагін оновили (omarchy plugin update) — тихо оновлюємо встановлені служби
-                        const st = d.setup || {}
-                        if (st.packages && st.installed && !st.current && !root.busy) root.run(["setup"])
-                    }
+                    if (d.ok) root.model = d   // служби тут не чіпаємо: оновлення — тільки кнопкою (setup)
                 } catch (e) { console.warn("deskpad: bad data", e) }
             }
         }
@@ -229,10 +234,11 @@ Item {
     function setPref(name, value) {
         const p = Object.assign({}, root.model.prefs || {}); p[name] = value
         root.model = Object.assign({}, root.model, { prefs: p })
-        Quickshell.execDetached([root.helper, "pref", name, typeof value === "string" ? (value || "system") : (value ? "true" : "false")])
+        root.run(["pref", name, typeof value === "string" ? (value || "system") : (value ? "true" : "false")])
     }
     readonly property var setupState: root.model.setup || ({ packages: true, installed: true, current: true })
     readonly property bool needsSetup: !root.setupState.packages || !root.setupState.installed
+    readonly property bool needsUpdate: !root.needsSetup && root.setupState.current === false
     function doSetup() {
         if (root.setupState.packages) { root.run(["setup"]); return }
         // пакетів нема — ставимо в терміналі (там пароль), потім одразу setup
@@ -751,7 +757,7 @@ Item {
                 }
 
                 BorderSurface {   // служби геймпада ще не встановлені
-                    visible: root.needsSetup
+                    visible: root.needsSetup || root.needsUpdate
                     width: content.width
                     height: setupRow.implicitHeight + Style.spacing.xxl * 2
                     radius: root.corner
@@ -762,11 +768,13 @@ Item {
                         spacing: Style.spacing.xxl
                         Label {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.tr(root.setupState.packages ? "setup.text" : "setup.textPackages")
+                            text: !root.setupState.packages ? root.tr("setup.textPackages")
+                                : root.needsUpdate ? root.tr((root.setupState.modified || []).length ? "setup.textUpdateModified" : "setup.textUpdate")
+                                : root.tr("setup.text")
                         }
                         Btn {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.tr(root.setupState.packages ? "setup.button" : "setup.buttonPackages")
+                            text: root.tr(!root.setupState.packages ? "setup.buttonPackages" : root.needsUpdate ? "setup.buttonUpdate" : "setup.button")
                             onClicked: root.doSetup()
                         }
                     }
